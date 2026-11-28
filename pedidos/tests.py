@@ -508,21 +508,15 @@ class PedidoFichaPaginaTests(PruebaConSesion):
         ):
             self.assertContains(respuesta, texto)
 
-    def test_listado_tiene_navegacion_desde_el_renglon(self):
+    def test_listado_abre_la_ficha_solo_desde_el_numero(self):
         pedido = self.crear_pedido("FICHA-02")
 
-        respuesta = self.client.get(
-            reverse("pedidos:lista")
-        )
+        respuesta = self.client.get(reverse("pedidos:lista"))
 
         self.assertEqual(respuesta.status_code, 200)
-
         self.assertContains(
             respuesta,
-            f'data-pedido-url="{reverse("pedidos:detalle", args=[pedido.pk])}"',
+            f'<a href="{reverse("pedidos:detalle", args=[pedido.pk])}" class="fw-bold text-primary">#FICHA-02</a>',
+            html=True,
         )
-
-        self.assertContains(
-            respuesta,
-            "Abrir pedido",
-        )
+        self.assertNotContains(respuesta, "data-pedido-url")

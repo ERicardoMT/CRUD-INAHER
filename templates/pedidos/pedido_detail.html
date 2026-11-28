@@ -44,16 +44,7 @@
                             {% endif %}
                         {% endif %}
                     </span>
-
-                    {% if pedido.detenido %}
-                    <span class="pedido-detenido-badge">
-                        <i class="bi bi-exclamation-circle-fill"></i>
-                        DETENIDO · {{ pedido.detenido_por|default:"Requiere atención" }}
-                        {% if pedido.detenido_fecha_esperada %}
-                            · {{ pedido.detenido_fecha_esperada|date:"d M"|lower }}
-                        {% endif %}
-                    </span>
-                    {% endif %}
+                    {% include "pedidos/_boton_detener.html" %}        
                 </div>
             </div>
 
@@ -229,7 +220,7 @@
 
                 <div class="pedido-ficha-card-header">
                     <h2>Tareas en Designación</h2>
-                    <span>Solo lectura · se palomean en Designación diaria</span>
+                    <span>{% if perms.designaciones.palomear_designacion %}La misma ✓ de Designación diaria{% else %}Solo lectura · se palomean en Designación diaria{% endif %}</span>
                 </div>
 
                 <div class="table-responsive">
@@ -265,14 +256,16 @@
                                 <td>{{ tarea.minutos }}</td>
 
                                 <td>
-                                    {% if tarea.hecho %}
+                                    {% if tarea.es_activa and perms.designaciones.palomear_designacion %}
+                                        <input type="checkbox" class="form-check-input ficha-check" {% if tarea.hecho %}checked{% endif %}
+                                               data-url="{% url 'designaciones:toggle_hecho' tarea.pk %}" aria-label="Tarea terminada: {{ tarea.operacion_detallada.nombre }}">
+                                        {% if tarea.bloqueado_por and not tarea.hecho %}<span class="pedido-tarea-bloqueada-label d-block">BLOQUEADA · {{ tarea.bloqueado_por }}</span>{% endif %}
+                                    {% elif tarea.hecho %}
                                         <span class="pedido-tarea-hecha" title="Completada" aria-label="Completada">
                                             <i class="bi bi-check-lg"></i><span class="visually-hidden">Completada</span>
                                         </span>
                                     {% elif tarea.bloqueado_por %}
-                                        <span class="pedido-tarea-bloqueada-label">
-                                            BLOQUEADA · {{ tarea.bloqueado_por }}
-                                        </span>
+                                        <span class="pedido-tarea-bloqueada-label">BLOQUEADA · {{ tarea.bloqueado_por }}</span>
                                     {% else %}
                                         <span class="pedido-tarea-pendiente">Pendiente</span>
                                     {% endif %}
@@ -473,4 +466,27 @@
 {% block extra_js %}
 <script src="{% static 'js/archivo.js' %}"></script>
 <script src="{% static 'pedidos/js/notas.js' %}"></script>
+<script>
+document.querySelectorAll(".ficha-check").forEach((casilla) => {
+    casilla.addEventListener("change", async () => {
+        casilla.disabled = true;
+        try {
+            const r = await fetch(casilla.dataset.url, {
+                method: "POST",
+                headers: {
+                    "X-CSRFToken": document.querySelector("[name=csrfmiddlewaretoken]").value,
+                    "X-Requested-With": "XMLHttpRequest",
+                },
+            });
+            const datos = await r.json();
+            if (!datos.ok) throw new Error(datos.error);
+            window.location.reload();   // avance del pedido y de cada partida, ya recalculados
+        } catch (e) {
+            casilla.checked = !casilla.checked;
+            casilla.disabled = false;
+            window.alert(e.message || "No se pudo guardar.");
+        }
+    });
+});
+</script>
 {% endblock %}

@@ -2,7 +2,9 @@ from datetime import timedelta
 
 from django.utils import timezone
 from django.contrib import messages
-from django.http import Http404
+from django.http import Http404, JsonResponse
+from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.shortcuts import render, redirect, get_object_or_404
 from django.views.decorators.http import require_POST
 
@@ -181,3 +183,14 @@ def guardar_configuracion(request):
         errores = " ".join(e for lista in form.errors.values() for e in lista)
         messages.error(request, f"No se guardó: {errores}")
     return redirect("core:catalogos")
+
+def csrf_vencido(request, reason=""):
+    """En vez del 403 de Django: la página llevaba mucho abierta o se entró en otra pestaña."""
+    mensaje = "La página había caducado. Vuelve a intentarlo."
+    if request.headers.get("x-requested-with"):
+        return JsonResponse({"ok": False, "error": mensaje}, status=403)
+    messages.warning(request, mensaje)
+    volver = request.META.get("HTTP_REFERER", "")
+    if not url_has_allowed_host_and_scheme(volver, allowed_hosts={request.get_host()}):
+        volver = reverse("core:inicio")
+    return redirect(volver)

@@ -15,6 +15,7 @@ urlpatterns = [
     path("<int:pk>/", PedidoDetailView.as_view(), name="detalle"),
     path("<int:pk>/editar/", PedidoUpdateView.as_view(), name="editar"),
     path("<int:pk>/estado/", views.cambiar_estado, name="cambiar_estado"),
+    path("<int:pk>/detener/", views.detener, name="detener"),
     path("<int:pk>/entrega/", views.registrar_entrega, name="registrar_entrega"),
     path("entrega/<int:pk>/eliminar/", views.eliminar_entrega, name="eliminar_entrega"),
     path("<int:pk>/eliminar/", views.eliminar_pedidos, name="eliminar"),

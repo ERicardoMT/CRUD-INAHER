@@ -38,11 +38,13 @@
         return a.localeCompare(b, "es", { numeric: true });
     }
 
-    function ordenarCuerpo(cuerpo, columna, sentido) {
+    function ordenarCuerpo(cuerpo, columna, sentido, global) {
         const tramos = [];
+        const aparte = [];
         let tramo = { franja: null, bloques: [] };
         [...cuerpo.rows].forEach((fila) => {
             if (fila.hasAttribute("data-franja")) {
+                if (global) { aparte.push(fila); return; }
                 tramos.push(tramo);
                 tramo = { franja: fila, bloques: [] };
             } else if (fila.hasAttribute("data-anexo") && tramo.bloques.length) {
@@ -52,13 +54,15 @@
             }
         });
         tramos.push(tramo);
-        const marco = document.createDocumentFragment();
+        const filas = [];
         tramos.forEach((t) => {
-            if (t.franja) marco.append(t.franja);
+            if (t.franja) filas.push(t.franja);
             t.bloques.sort((x, y) => (x.v === null || y.v === null ? comparar(x.v, y.v) : comparar(x.v, y.v) * sentido) || x.i - y.i);
-            t.bloques.forEach((b) => marco.append(...b.filas));
+            t.bloques.forEach((b) => filas.push(...b.filas));
         });
-        cuerpo.append(marco);
+        filas.push(...aparte);
+        if (filas.every((f, i) => f === cuerpo.rows[i])) return;   // ya está en orden: no mover (no se pierde la casilla)
+        cuerpo.append(...filas);
     }
 
     document.querySelectorAll("table[data-tabla]").forEach((tabla) => {
@@ -69,16 +73,26 @@
 
         // ----- 1 · ordenar con clic en el encabezado
         let orden = leer("sessionStorage", `orden:${nombre}`, null);
-        const observador = new MutationObserver(() => aplicarOrden());   // la tabla se vuelve a dibujar (Designación)
+         const observador = new MutationObserver(() => aplicarOrden());   // la tabla se vuelve a dibujar (Designación)
+        const global = tabla.hasAttribute("data-orden-global");
+        const quitar = document.querySelector(`[data-quitar-orden="${nombre}"]`);
         function aplicarOrden() {
             const th = orden && encabezados.find((x) => texto(x) === orden.columna);
             encabezados.forEach((x) => x.removeAttribute("aria-sort"));
-            if (!th) return;
-            th.setAttribute("aria-sort", orden.sentido > 0 ? "ascending" : "descending");
-            observador.disconnect();
-            ordenarCuerpo(cuerpo, th.cellIndex, orden.sentido);
-            observador.observe(cuerpo, { childList: true });
+            tabla.classList.toggle("esta-ordenada", Boolean(th));
+            if (quitar) quitar.hidden = !th;
+            if (th) {
+                th.setAttribute("aria-sort", orden.sentido > 0 ? "ascending" : "descending");
+                observador.disconnect();
+                ordenarCuerpo(cuerpo, th.cellIndex, orden.sentido, global);
+                observador.observe(cuerpo, { childList: true });
+            }
+            tabla.dispatchEvent(new Event("tabla:ordenada"));
         }
+        quitar?.addEventListener("click", () => {
+            try { sessionStorage.removeItem(`orden:${nombre}`); } catch { /* sin memoria */ }
+            window.location.reload();   // regresa como lo manda el servidor: por pedido y paso
+        });
         encabezados.filter(elegible).forEach((th) => {
             th.dataset.ordenable = "";
             th.tabIndex = 0;

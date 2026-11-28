@@ -1,21 +1,20 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block title %}Iniciar sesión | INAHER{% endblock %}
+{% block title %}Iniciar sesión | INAHER®{% endblock %}
 
 {% block pagina %}
 <main class="login-pagina">
-    <a href="{% url 'core:inicio' %}" class="login-volver"><i class="bi bi-arrow-left"></i> Volver al sistema</a>
 
     <section class="login-tarjeta" aria-labelledby="login-titulo">
         <header class="login-encabezado">
             <img src="{% static 'img/INAHER-logo.png' %}" alt="INAHER" class="login-logo" width="220" height="86">
-            <span class="login-etiqueta"><i class="bi bi-shield-lock"></i> Acceso de administración</span>
+            <span class="login-etiqueta"><i class="bi bi-shield-lock"></i> Acceso al sistema</span>
         </header>
 
         <div class="login-cuerpo">
             <h1 id="login-titulo">Iniciar sesión</h1>
-            <p class="login-ayuda">Solo se pide para tareas de administración: Min real, cambio de estándar, Dirección, Facturado / Pagado y desarchivar.</p>
+            <p class="login-ayuda">Entra con tu usuario y contraseña.</p>
 
             {% for mensaje in messages %}
             <div class="alert alert-info py-2 small" role="alert">{{ mensaje }}</div>
@@ -56,7 +55,7 @@
         </footer>
     </section>
 
-    <p class="login-firma">INAHER · Sistema de designación diaria</p>
+    <p class="login-firma">INAHER® · Sistema de designación diaria</p>
 </main>
 {% endblock %}
 

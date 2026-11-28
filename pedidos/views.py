@@ -11,7 +11,7 @@ from django.core.exceptions import ValidationError
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
-from django.views.decorators.http import require_GET, require_POST
+from django.views.decorators.http import require_GET, require_POST, require_http_methods
 from django.views.generic import (
     ListView,
     DetailView,
@@ -24,7 +24,7 @@ from openpyxl.utils import get_column_letter
 
 from .catalogo import modelos_catalogo
 from eficiencia.calculos import COLUMNAS_COSTO, VER_COSTOS, costos_de, poner_costos
-from .forms import EntregaForm, PartidaFormSet, PedidoForm, mensaje_numero_ocupado, AdjuntoForm
+from .forms import EntregaForm, PartidaFormSet, PedidoForm, mensaje_numero_ocupado, AdjuntoForm, DetenerForm
 from .models import Cliente, Entrega, EntregaPartida, MovimientoPedido, Pedido, porcentaje, texto_seguro, AdjuntoPedido
 from django.contrib.auth.decorators import permission_required
 
@@ -141,9 +141,6 @@ class PedidoListView(ListView):
         min_total = sum(p.min_total for p in pedidos)
         min_restante = sum(p.min_restante for p in pedidos)
 
-        consulta = self.request.GET.copy()
-        consulta.pop("orden", None)
-
         context.update({
             "pedidos": pedidos,
             "filtro": filtro,
@@ -151,8 +148,6 @@ class PedidoListView(ListView):
             "es_historico": filtro == "historico",
             "orden": self.orden,
             "orden_nombre": ORDENES[self.orden],
-            "ordenes": ORDENES,
-            "consulta_sin_orden": consulta.urlencode(),
             "consulta": self.request.GET.urlencode(),
             "mostrar": MOSTRAR,
             "estados": Pedido.Estado.choices,
@@ -575,6 +570,27 @@ def cambiar_estado(request, pk):
         messages.success(request, f"Pedido {pedido.numero}: {anterior} → {pedido.get_estado_display()}.")
 
     return volver(request)
+
+@require_http_methods(["GET", "POST"])
+def detener(request, pk):
+    """⛔ Detener o quitar. Conserva su estatus; queda puesto a mano (Control 25-nov, punto 16)."""
+    pedido = get_object_or_404(Pedido, pk=pk)
+    if request.method == "POST" and request.POST.get("accion") == "quitar":
+        pedido.detenido, pedido.detenido_por, pedido.detenido_fecha_esperada = False, "", None
+        detalle = "Ya no está detenido"
+    else:
+        form = DetenerForm(request.POST or None, instance=pedido)
+        if request.method == "GET" or not form.is_valid():
+            return render(request, "pedidos/ventana_detener.html", {"pedido": pedido, "form": form},
+                          status=200 if request.method == "GET" else 400)
+        pedido = form.save(commit=False)
+        pedido.detenido = True
+        fecha = pedido.detenido_fecha_esperada
+        detalle = f"Detenido · {pedido.detenido_por}" + (f" · llega {fecha:%d/%m/%Y}" if fecha else "")
+    pedido.detenido_manual = pedido.detenido
+    pedido.save(update_fields=["detenido", "detenido_por", "detenido_fecha_esperada", "detenido_manual", "fecha_actualizacion"])
+    MovimientoPedido.registrar(pedido, MovimientoPedido.Accion.EDITADO, quien_hace(request), detalle)
+    return HttpResponse(status=204)
 
 
 def registrar_entrega(request, pk):

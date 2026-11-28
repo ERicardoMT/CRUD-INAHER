@@ -1,0 +1,3 @@
+{# Número de pedido en el color de su alerta. clase_extra es opcional. #}
+{% if t.pedido %}<a href="{% url 'pedidos:detalle' t.pedido.pk %}" class="status-badge pedido-chip {{ t.alerta_info.clase }} {{ clase_extra }}"
+   title="{{ t.alerta_info.texto }}{% if t.pedido.fecha_salida %} · sale {{ t.pedido.fecha_salida|date:'d/m/y' }}{% endif %}">{{ t.pedido.numero }}</a>{% else %}<span class="badge bg-secondary {{ clase_extra }}">STOCK</span>{% endif %}

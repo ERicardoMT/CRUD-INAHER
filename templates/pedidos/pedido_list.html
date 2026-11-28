@@ -10,7 +10,7 @@
         <p class="text-muted mb-0">Control de pedidos, fechas de entrega y alertas de salida.</p>
     </div>
 
-    <div class="d-flex align-items-center gap-2">
+    <div class="d-flex align-items-center gap-2 flex-wrap">
         <div class="dropdown">
             <button class="btn btn-outline-inaher d-flex align-items-center gap-1" type="button" data-bs-toggle="dropdown" aria-expanded="false">
                 <i class="bi bi-three-dots-vertical"></i> <strong>Opciones</strong> <i class="bi bi-caret-down-fill small"></i>
@@ -27,31 +27,7 @@
                     </a>
                 </li>
 
-                <li><h6 class="dropdown-header">Ordenar por</h6></li>
-                {% for clave, nombre in ordenes.items %}
-                <li>
-                    <a class="dropdown-item{% if clave == orden %} active{% endif %}" href="?{% if consulta_sin_orden %}{{ consulta_sin_orden }}&{% endif %}orden={{ clave }}">
-                        {{ nombre|capfirst }}{% if clave == orden %} <i class="bi bi-check2 ms-auto"></i>{% endif %}
-                    </a>
-                </li>
-                {% endfor %}
-
                 <li><h6 class="dropdown-header">Pedidos seleccionados <i class="bi bi-check-square"></i></h6></li>
-                {% if es_historico %}
-                {% if perms.pedidos.desarchivar_pedido %}
-                <li>
-                    <button type="button" class="dropdown-item" onclick="enviarSeleccion('{% url 'pedidos:desarchivar' %}')">
-                        <i class="bi bi-box-arrow-up"></i> Desarchivar → Pedidos
-                    </button>
-                </li>
-                {% endif %}
-                {% else %}
-                <li>
-                    <button type="button" class="dropdown-item" onclick="enviarSeleccion('{% url 'pedidos:archivar' %}')">
-                        <i class="bi bi-archive"></i> Archivar pedido → Histórico
-                    </button>
-                </li>
-                {% endif %}
                 <li>
                     <button type="button" class="dropdown-item text-danger" onclick="enviarSeleccion('{% url 'pedidos:eliminar_seleccionados' %}')">
                         <i class="bi bi-trash"></i> Eliminar pedido
@@ -67,6 +43,18 @@
                 </li>
             </ul>
         </div>
+
+        {% if not es_historico %}
+        <button type="button" class="btn btn-outline-inaher d-flex align-items-center gap-1"
+                onclick="enviarSeleccion('{% url 'pedidos:archivar' %}')" title="Archivar los pedidos marcados">
+            <i class="bi bi-archive"></i> <span class="d-none d-sm-inline">Archivar</span>
+        </button>
+        {% elif perms.pedidos.desarchivar_pedido %}
+        <button type="button" class="btn btn-outline-inaher d-flex align-items-center gap-1"
+                onclick="enviarSeleccion('{% url 'pedidos:desarchivar' %}')" title="Regresar los marcados a Pedidos">
+            <i class="bi bi-box-arrow-up"></i> <span class="d-none d-sm-inline">Desarchivar</span>
+        </button>
+        {% endif %}
 
         <a href="{% url 'pedidos:crear' %}" class="btn-inaher">
             <i class="bi bi-plus-lg"></i> Nuevo pedido
@@ -194,11 +182,7 @@
                                     {% endfor %}
                                 </select>
                             </form>
-                            {% if pedido.detenido %}
-                            <span class="detenido-tag" title="{% if pedido.detenido_manual %}Puesto a mano{% else %}Automático: tarea bloqueada por material{% endif %}">
-                                <i class="bi bi-slash-circle"></i> DETENIDO{% if pedido.detenido_por %} · {{ pedido.detenido_por }}{% endif %}{% if pedido.detenido_fecha_esperada %} · llega {{ pedido.detenido_fecha_esperada|date:"d M"|lower }}{% endif %}
-                            </span>
-                            {% endif %}
+                            {% include "pedidos/_boton_detener.html" %}                            
                             {% if pedido.entrega_parcial %}
                             <span class="entrega-tag"><i class="bi bi-truck"></i> Entregado {{ pedido.cantidad_entregada }} de {{ pedido.cantidad }}</span>
                             {% endif %}
@@ -278,6 +262,7 @@
     </div>
     {% endif %}
 </section>
+{% include "archivo/_ventana.html" %}
 {% endblock %}
 
 {% block extra_js %}

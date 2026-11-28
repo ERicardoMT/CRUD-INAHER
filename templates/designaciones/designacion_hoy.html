@@ -143,6 +143,9 @@
                             {% endfor %}
                         </select>
                     </form>
+                    <button type="button" class="btn btn-outline-inaher btn-sm" data-quitar-orden="designacion" hidden>
+                        <i class="bi bi-x-circle"></i> Quitar orden
+                    </button>
 
                     <label class="form-check d-flex align-items-center gap-1 mb-0 small">
                         <input type="checkbox" class="form-check-input mt-0" id="ocultarPalomeadas">
@@ -162,7 +165,7 @@
             </form>
 
             <div class="table-responsive tabla-alta">
-                <table class="table-designacion tabla-tarjetas align-middle tabla-designacion-v2" data-tabla="designacion">
+                <table class="table-designacion tabla-tarjetas align-middle tabla-designacion-v2" data-tabla="designacion" data-orden-global>
                     <thead>
                         <tr>
                             <th class="col-check"><input type="checkbox" class="form-check-input" onclick="toggleSelectAllItems(this)" aria-label="Marcar todas"></th>

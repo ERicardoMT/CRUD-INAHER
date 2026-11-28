@@ -8,7 +8,8 @@ Designación no cambia. Lo lee el motor por /designacion/api/catalogo-rutas/.
 from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import permission_required
-from django.db.models import Count, Q
+from django.db import transaction
+from django.db.models import Count, F, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
@@ -96,6 +97,15 @@ def familia(request, pk):
     pasos = familia.pasos.select_related("madre").order_by("orden", "pk")
     return render(request, "designaciones/rutas/familia.html", {"form": form, "familia": familia, "pasos": pasos})
 
+def _hacer_lugar(familia, nuevo, anterior=None, excluir=None):
+    """Al meter o mover un paso, los demás se recorren solos (Control 25-nov, punto 11)."""
+    otros = familia.pasos.exclude(pk=excluir) if excluir else familia.pasos.all()
+    if anterior is None:                # paso nuevo: de ahí para abajo bajan uno
+        otros.filter(orden__gte=nuevo).update(orden=F("orden") + 1)
+    elif nuevo < anterior:              # sube: los de en medio bajan uno
+        otros.filter(orden__gte=nuevo, orden__lt=anterior).update(orden=F("orden") + 1)
+    elif nuevo > anterior:              # baja: los de en medio suben uno
+        otros.filter(orden__gt=anterior, orden__lte=nuevo).update(orden=F("orden") - 1)
 
 # ---------------------------------------------------------------- pasos
 
@@ -103,14 +113,16 @@ def familia(request, pk):
 def paso(request, familia_pk, pk=None):
     familia = get_object_or_404(FamiliaRuta, pk=familia_pk)
     instancia = get_object_or_404(PasoRuta, pk=pk, familia=familia) if pk else None
+    anterior = instancia.orden if instancia else None
     form = PasoForm(request.POST or None, instance=instancia, familia=familia,
                     initial=None if instancia else {"activo": True})
     if request.method == "POST" and form.is_valid():
-        guardado = form.save()
+        with transaction.atomic():
+            _hacer_lugar(familia, form.cleaned_data["orden"], anterior, excluir=instancia.pk if instancia else None)
+            guardado = form.save()
         messages.success(request, f"Paso {guardado.orden} guardado.")
         return redirect("core:ruta_familia", pk=familia.pk)
     return render(request, "designaciones/rutas/paso.html", {"form": form, "familia": familia, "paso": instancia})
-
 
 @require_POST
 @editor
@@ -129,5 +141,6 @@ def paso_quitar(request, pk):
     paso = get_object_or_404(PasoRuta, pk=pk)
     familia_pk, orden = paso.familia_id, paso.orden
     paso.delete()
+    PasoRuta.objects.filter(familia_id=familia_pk, orden__gt=orden).update(orden=F("orden") - 1)
     messages.success(request, f"Paso {orden} borrado. Lo ya cargado en Designación no cambia.")
     return redirect("core:ruta_familia", pk=familia_pk)

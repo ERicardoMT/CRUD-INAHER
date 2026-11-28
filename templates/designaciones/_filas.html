@@ -1,10 +1,11 @@
 {# Una franja por grupo del orden elegido (Correcciones 24-nov, punto 8) y debajo una tarea por renglón. #}
 {# Azul = se captura · gris = se llena solo. La franja usa el color de la alerta del pedido. #}
 {% for g in grupos %}
-<tr class="franja-grupo {{ g.alerta.clase|default:'franja-neutra' }}" data-franja data-fila-ancha data-grupo="{{ g.clave }}">
+<tr class="franja-grupo {{ g.alerta.clase|default:'franja-neutra' }}" tabindex="0" data-franja data-fila-ancha data-grupo="{{ g.clave }}">
     <td colspan="{% if por_pedido %}14{% else %}15{% endif %}">
         <div class="franja-contenido">
             <span class="franja-titulo">
+                <i class="bi bi-chevron-down franja-flecha" aria-hidden="true"></i>
                 {% if g.pedido %}<a href="{% url 'pedidos:detalle' g.pedido.pk %}">{{ g.titulo }}</a>{% else %}{{ g.titulo }}{% endif %}
             </span>
             {% if g.pedido %}<span class="franja-sub"><strong>{{ g.pedido.cliente|default:"Sin cliente" }}</strong> · {{ g.pedido.descripcion|truncatechars:90 }}</span>{% endif %}
@@ -35,17 +36,13 @@
     </td>
 
     {% if not por_pedido %}
-    <td data-label="Pedido">
-        {% if t.pedido %}
-        <a href="{% url 'pedidos:detalle' t.pedido.pk %}" class="status-badge pedido-chip {{ t.alerta_info.clase }}"
-           title="{{ t.alerta_info.texto }}{% if t.pedido.fecha_salida %} · sale {{ t.pedido.fecha_salida|date:'d/m/y' }}{% endif %}">{{ t.pedido.numero }}</a>
-        {% else %}<span class="badge bg-secondary">STOCK</span>{% endif %}
-    </td>
+    <td data-label="Pedido">{% include "designaciones/_pedido_chip.html" %}</td>
     {% endif %}
 
     <td class="text-center celda-sola" data-label="Paso">{% if t.paso %}<span class="badge-paso">{{ t.paso }}</span>{% endif %}</td>
 
     <td data-label="Producto" class="celda-sola">
+        {% if por_pedido %}{% include "designaciones/_pedido_chip.html" with clase_extra="pedido-al-ordenar" %}{% endif %}
         <div class="cell-producto" title="{{ t.producto }}">{{ t.producto }}</div>
         {% if t.partida_texto %}<small class="d-block">{{ t.partida_texto }}</small>{% endif %}
         {% if t.notas_pedido %}<small class="d-block nota-pedido">📝 {{ t.notas_pedido|truncatechars:60 }}</small>{% endif %}

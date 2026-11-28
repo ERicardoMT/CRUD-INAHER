@@ -1,0 +1,17 @@
+{% extends "archivo/_ventana_base.html" %}
+
+{% block titulo %}⛔ Detener · {{ pedido.numero }}{% endblock %}
+
+{% block cuerpo %}
+<p class="small text-muted">Conserva su estatus ({{ pedido.get_estado_display }}); solo se marca como detenido.</p>
+<div class="form-grid">
+    {% include "pedidos/_campo.html" with field=form.detenido_por %}
+    {% include "pedidos/_campo.html" with field=form.detenido_fecha_esperada nota="(opcional)" %}
+</div>
+{% endblock %}
+
+{% block pie_extra %}
+{% if pedido.detenido %}<button type="submit" name="accion" value="quitar" class="btn-outline-danger-custom me-auto" formnovalidate>Quitar detenido</button>{% endif %}
+{% endblock %}
+
+{% block boton %}{% if pedido.detenido %}Guardar cambios{% else %}Detener{% endif %}{% endblock %}

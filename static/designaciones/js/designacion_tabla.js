@@ -26,11 +26,30 @@
             return r.json().catch(function () { return { ok: false, error: "No se pudo guardar." }; });
         });
     }
-
+    // Solo cambia los renglones que el servidor regresó distintos: la tabla no parpadea,
+    // no se pierde la casilla en la que vas. Si cambió la forma (grupos, renglones), se pinta toda.
+    function actualizarFilas(cuerpo, html) {
+        const nuevo = document.createElement("tbody");
+        nuevo.innerHTML = html;
+        const clave = (tr) => (tr.dataset.id ? `id:${tr.dataset.id}` : `g:${tr.dataset.grupo}`);
+        const actuales = new Map(Array.from(cuerpo.rows).map((tr) => [clave(tr), tr]));
+        const filas = Array.from(nuevo.rows);
+        const misma = filas.length === cuerpo.rows.length && filas.every((tr) => {
+            const viejo = actuales.get(clave(tr));
+            return viejo && viejo.dataset.grupo === tr.dataset.grupo;
+        });
+        if (!misma) { cuerpo.innerHTML = html; return; }
+        filas.forEach((tr) => {
+            const viejo = actuales.get(clave(tr));
+            if (viejo.innerHTML !== tr.innerHTML || viejo.className !== tr.className || viejo.dataset.hecho !== tr.dataset.hecho) {
+                viejo.replaceWith(tr);
+            }
+        });
+    }
     // ---------------------------------------------------------------- recargar fragmentos
     function aplicarFragmentos(datos, foco) {
         const cuerpo = document.getElementById("tablaItemsBody");
-        if (datos.tabla !== undefined && cuerpo) cuerpo.innerHTML = datos.tabla;
+        if (datos.tabla !== undefined && cuerpo) actualizarFilas(cuerpo, datos.tabla);
         const tarjetas = document.getElementById("zonaTarjetas");
         if (datos.tarjetas !== undefined && tarjetas) tarjetas.innerHTML = datos.tarjetas;
         const carga = document.getElementById("zonaCarga");
@@ -111,26 +130,37 @@
         return String(texto || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
     }
 
+    // Grupos escondidos con clic en su franja; se recuerdan al recargar (Control 25-nov, punto 13)
+    const tabla = document.querySelector('table[data-tabla="designacion"]');
+    let escondidos = new Set();
+    try { escondidos = new Set(JSON.parse(sessionStorage.getItem("designacion-escondidos")) || []); } catch (e) { /* sin memoria */ }
+
     function filtrar() {
         const buscador = document.getElementById("buscarTareas");
         const ocultar = document.getElementById("ocultarPalomeadas");
         const texto = sinAcentos(buscador ? buscador.value.trim() : "");
+        const ordenada = tabla && tabla.classList.contains("esta-ordenada");   // ordenada con clic: sin franjas
         let visibles = 0;
         document.querySelectorAll("#tablaItemsBody tr[data-id]").forEach(function (tr) {
-            const ver = (!texto || tr.dataset.buscar.indexOf(texto) >= 0) && !(ocultar && ocultar.checked && tr.dataset.hecho === "1");
-            tr.hidden = !ver;
-            if (ver) visibles += 1;
+            const coincide = (!texto || tr.dataset.buscar.indexOf(texto) >= 0) && !(ocultar && ocultar.checked && tr.dataset.hecho === "1");
+            tr.dataset.coincide = coincide ? "1" : "0";
+            tr.hidden = !coincide || (!ordenada && escondidos.has(tr.dataset.grupo));
+            if (!tr.hidden) visibles += 1;
         });
         document.querySelectorAll("#tablaItemsBody tr[data-franja]").forEach(function (franja) {
             const filas = Array.from(document.querySelectorAll(`#tablaItemsBody tr[data-id][data-grupo="${franja.dataset.grupo}"]`));
-            const vistas = filas.filter(function (tr) { return !tr.hidden; }).length;
+            const coinciden = filas.filter(function (tr) { return tr.dataset.coincide === "1"; }).length;
             const hechas = filas.filter(function (tr) { return tr.dataset.hecho === "1"; }).length;
-            franja.hidden = !vistas;
-            const texto = franja.querySelector(".franja-conteo");
-            if (texto) {
-                texto.textContent = vistas === filas.length
-                    ? `${hechas} de ${filas.length} tarea${filas.length === 1 ? "" : "s"}`
-                    : `mostrando ${vistas} de ${filas.length} tareas`;
+            const cerrada = escondidos.has(franja.dataset.grupo);
+            const tareas = function (n) { return `${n} tarea${n === 1 ? "" : "s"}`; };
+            franja.hidden = !coinciden;
+            franja.classList.toggle("is-cerrada", cerrada);
+            franja.setAttribute("aria-expanded", String(!cerrada));
+            const conteo = franja.querySelector(".franja-conteo");
+            if (conteo) {
+                conteo.textContent = cerrada ? `${tareas(coinciden)} escondida${coinciden === 1 ? "" : "s"}`
+                    : coinciden === filas.length ? `${hechas} de ${tareas(filas.length)}`
+                    : `mostrando ${coinciden} de ${filas.length} tareas`;
             }
         });
         const conteo = document.getElementById("conteoVisible");
@@ -139,6 +169,24 @@
             conteo.textContent = visibles === total ? `${total} tareas` : `${visibles} de ${total} tareas a la vista`;
         }
     }
+
+    function alternarGrupo(franja) {
+        const grupo = franja.dataset.grupo;
+        if (escondidos.has(grupo)) escondidos.delete(grupo); else escondidos.add(grupo);
+        try { sessionStorage.setItem("designacion-escondidos", JSON.stringify(Array.from(escondidos))); } catch (e) { /* sin memoria */ }
+        filtrar();
+    }
+    const cuerpoTabla = document.getElementById("tablaItemsBody");
+    if (cuerpoTabla) {
+        cuerpoTabla.addEventListener("click", function (e) {
+            const franja = e.target.closest("tr[data-franja]");
+            if (franja && !e.target.closest("a, button, input, select")) alternarGrupo(franja);
+        });
+        cuerpoTabla.addEventListener("keydown", function (e) {
+            if ((e.key === "Enter" || e.key === " ") && e.target.matches("tr[data-franja]")) { e.preventDefault(); alternarGrupo(e.target); }
+        });
+    }
+    if (tabla) tabla.addEventListener("tabla:ordenada", filtrar);
 
     ["buscarTareas", "ocultarPalomeadas"].forEach(function (id) {
         const el = document.getElementById(id);

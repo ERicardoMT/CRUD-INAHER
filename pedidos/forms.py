@@ -126,6 +126,21 @@ class PedidoForm(forms.ModelForm):
             self.instance.detenido_manual = bool(self.cleaned_data.get("detenido"))
         return super().save(commit)
 
+class DetenerForm(forms.ModelForm):
+    """⛔ Detener: bandera aparte del estatus, con motivo y fecha esperada."""
+
+    class Meta:
+        model = Pedido
+        fields = ["detenido_por", "detenido_fecha_esperada"]
+        labels = {"detenido_por": "¿Por qué está detenido?", "detenido_fecha_esperada": "Fecha esperada"}
+        widgets = {
+            "detenido_por": forms.TextInput(attrs={"class": "form-control", "placeholder": "falta base SPORT 3/8", "autofocus": True}),
+            "detenido_fecha_esperada": FechaInput(),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["detenido_por"].required = True
 
 class PartidaForm(forms.ModelForm):
     class Meta:
@@ -146,7 +161,12 @@ class PartidaForm(forms.ModelForm):
                 "placeholder": "Modelo y especificaciones (ej. MT-2 de 1/2 × 2 galv con pad)",
             }),
         }
-
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Partida nueva: la cantidad empieza vacía (el 1 del modelo ya se sumaba al total)
+        if not self.instance.pk:
+            self.initial.pop("cantidad", None)
+            self.fields["cantidad"].initial = None
 
 class BasePartidaFormSet(BaseInlineFormSet):
 

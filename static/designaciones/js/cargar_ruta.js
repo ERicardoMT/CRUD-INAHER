@@ -167,12 +167,12 @@
             let html = "";
             partidas.filter(function (p) { return p.marcada; }).forEach(function (p) {
                 const i = partidas.indexOf(p);
+                const titulo = `<div class="ruta-partida-titulo">${escapar(p.cantidad)} pzas · ${escapar(p.descripcion)}</div>`;
                 if (!p.pendientes.length) {
-                    html += `<p class="small mb-2"><strong>${escapar(p.lectura.modelo)}</strong> · sin preguntas</p>`;
+                    html += `<div class="mb-2">${titulo}<small class="text-muted">sin preguntas</small></div>`;
                     return;
                 }
-                html += `<div class="mb-3"><div class="fw-semibold text-primary small mb-1">${escapar(p.lectura.modelo)} · ${escapar(p.descripcion)}</div>`;
-                p.pendientes.forEach(function (q) {
+                html += `<div class="mb-3">${titulo}`; p.pendientes.forEach(function (q) {
                     const nombre = `p${i}_${q}`;
                     const campo = q === "diametro"
                         ? `<input class="form-control form-control-sm" name="${nombre}" placeholder="Ej. 1/2, 5/8, M12" value="${escapar(p.respuestas.diametro || "")}">`
