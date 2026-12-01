@@ -19,6 +19,7 @@
     {% if revisando %}<div class="ml-revision">Vista de revisión: solo {{ operario.nombre }} puede palomear su lista.</div>{% endif %}
 
     <nav class="ml-vistas" aria-label="Agrupar la lista">
+        {% if perms.envios.puede_enviar %}<a href="{% url 'envios:lista' %}" class="ml-vista"><i class="bi bi-truck"></i> Envíos</a>{% endif %}
         {% for clave, nombre in vistas.items %}
         <a href="?ver={{ clave }}{% if revisando %}&operario={{ operario.pk }}{% endif %}" class="ml-vista{% if clave == vista %} is-activa{% endif %}"{% if clave == vista %} aria-current="true"{% endif %}>{{ nombre }}</a>
         {% endfor %}

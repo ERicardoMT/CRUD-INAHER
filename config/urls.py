@@ -9,6 +9,7 @@ from django.conf.urls.static import static
 urlpatterns = [
     path("", include("core.urls")),
     path("pedidos/", include("pedidos.urls")),
+    path("envios/", include("envios.urls")),
     path("designacion/", include("designaciones.urls")),
     # Pantalla de los trabajadores (celular): cada quien ve solo su lista
     path("mi-lista/", mi_lista.mi_lista, name="mi_lista"),

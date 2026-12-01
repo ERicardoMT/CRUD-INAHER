@@ -118,8 +118,15 @@ def paso(request, familia_pk, pk=None):
                     initial=None if instancia else {"activo": True})
     if request.method == "POST" and form.is_valid():
         with transaction.atomic():
-            _hacer_lugar(familia, form.cleaned_data["orden"], anterior, excluir=instancia.pk if instancia else None)
-            guardado = form.save()
+            # No dejar huecos si se escribe un número mayor al último paso.
+            # Bloquear la familia serializa dos inserciones concurrentes.
+            FamiliaRuta.objects.select_for_update().get(pk=familia.pk)
+            ultimo = familia.pasos.exclude(pk=instancia.pk if instancia else None).count() + 1
+            posicion = min(form.cleaned_data["orden"], ultimo)
+            _hacer_lugar(familia, posicion, anterior, excluir=instancia.pk if instancia else None)
+            guardado = form.save(commit=False)
+            guardado.orden = posicion
+            guardado.save()
         messages.success(request, f"Paso {guardado.orden} guardado.")
         return redirect("core:ruta_familia", pk=familia.pk)
     return render(request, "designaciones/rutas/paso.html", {"form": form, "familia": familia, "paso": instancia})
@@ -138,9 +145,12 @@ def paso_activo(request, pk):
 @require_POST
 @editor
 def paso_quitar(request, pk):
-    paso = get_object_or_404(PasoRuta, pk=pk)
-    familia_pk, orden = paso.familia_id, paso.orden
-    paso.delete()
-    PasoRuta.objects.filter(familia_id=familia_pk, orden__gt=orden).update(orden=F("orden") - 1)
+    with transaction.atomic():
+        paso = get_object_or_404(PasoRuta, pk=pk)
+        familia_pk = paso.familia_id
+        FamiliaRuta.objects.select_for_update().get(pk=familia_pk)
+        orden = paso.orden
+        paso.delete()
+        PasoRuta.objects.filter(familia_id=familia_pk, orden__gt=orden).update(orden=F("orden") - 1)
     messages.success(request, f"Paso {orden} borrado. Lo ya cargado en Designación no cambia.")
     return redirect("core:ruta_familia", pk=familia_pk)

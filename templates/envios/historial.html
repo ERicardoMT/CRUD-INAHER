@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Historial de envíos | INAHER{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'envios/css/envios.css' %}">{% endblock %}
+{% block content %}
+<div class="page-heading"><div><div class="eyebrow">LOGÍSTICA · HISTORIAL</div><h1>Historial de Envíos</h1><p class="text-muted mb-0">Evidencia conservada de los productos que salieron.</p></div><a class="btn-outline-inaher" href="{% url 'envios:lista' %}">Por enviar hoy</a></div>
+<section class="content-card p-3 p-lg-4">
+    <form method="get" class="d-flex gap-2 mb-3" role="search">
+        <input class="form-control" type="search" name="q" maxlength="80" placeholder="Buscar pedido, cliente o guía" aria-label="Buscar envíos" value="{{ buscar }}">
+        <button class="btn-inaher" type="submit">Buscar</button>
+    </form>
+    <div class="envios-lista">
+        {% for envio in envios %}
+        <a class="envios-tarjeta" href="{% url 'envios:editar' envio.pk %}">
+            <span class="envios-tarjeta-principal"><strong>#{{ envio.pedido_numero }}</strong><small>{{ envio.cliente_nombre|default:"Sin cliente" }} · {{ envio.guia|default:"Sin guía" }}</small></span>
+            <span class="envios-chip">{{ envio.get_tipo_display }}</span>
+            <span class="envios-tarjeta-estado">{{ envio.get_estado_display }} · {{ envio.enviado_en|date:"d/m/Y H:i" }}</span>
+            <i class="bi bi-chevron-right" aria-hidden="true"></i>
+        </a>
+        {% empty %}<p class="envios-vacio">No se encontraron envíos.</p>{% endfor %}
+    </div>
+</section>
+{% endblock %}

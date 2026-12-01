@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}Editar ruta · Pedido {{ pedido.numero }} | INAHER{% endblock %}
+{% block content %}
+<div class="page-heading">
+    <div>
+        <div class="eyebrow">DESIGNACIÓN DIARIA · PEDIDO {{ pedido.numero }}</div>
+        <h1>Editar ruta del pedido</h1>
+        <p class="text-muted mb-0">Cambia, inserta o quita pasos de la ruta ya cargada. Los pasos con ✓ y el histórico no se modifican.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a class="btn-outline-inaher" href="{% url 'pedidos:detalle' pedido.pk %}">Volver al pedido</a>
+        <a class="btn-outline-inaher" href="{% url 'designaciones:hoy' %}">Designación diaria</a>
+        <a class="btn-outline-danger-custom" href="{% url 'designaciones:eliminar_ruta_pedido' pedido.pk %}">Eliminar ruta activa</a>
+    </div>
+</div>
+{% if historicas %}
+<div class="alert alert-info">Hay {{ historicas }} tarea{{ historicas|pluralize }} en el histórico. Se conservan sin cambios.</div>
+{% endif %}
+{% for grupo in grupos %}
+<section class="content-card mb-3">
+    <div class="content-card-header"><div><h2>{{ grupo.titulo }}</h2><p>{{ grupo.tareas|length }} paso{{ grupo.tareas|length|pluralize }} activo{{ grupo.tareas|length|pluralize }}</p></div></div>
+    <div class="table-responsive">
+        <table class="table-designacion tabla-tarjetas align-middle">
+            <thead><tr><th>Paso</th><th>Operación madre</th><th>Operación detallada</th><th>Estado</th><th>Acciones</th></tr></thead>
+            <tbody>
+            {% for tarea in grupo.tareas %}
+                <tr class="fila-tarjeta">
+                    <td><span class="badge-paso">{{ tarea.paso }}</span></td>
+                    <td>{{ tarea.operacion_madre.nombre }}</td>
+                    <td>{{ tarea.operacion_detallada.nombre }}</td>
+                    <td>{% if tarea.hecho %}<span class="text-success fw-bold">✓ Completada</span>{% elif tarea.piezas_hechas %}<span class="text-warning">{{ tarea.piezas_hechas }} piezas hechas · protegida</span>{% else %}Pendiente{% endif %}</td>
+                    <td>{% if not tarea.hecho and not tarea.piezas_hechas %}
+                        <form method="post" class="m-0" onsubmit="return confirm('¿Quitar este paso de la ruta?');">
+                            {% csrf_token %}<input type="hidden" name="accion" value="quitar"><input type="hidden" name="tarea_id" value="{{ tarea.pk }}">
+                            <button class="btn-outline-danger-custom btn-sm" type="submit">Quitar</button>
+                        </form>
+                    {% else %}<span class="text-muted">Protegida</span>{% endif %}</td>
+                </tr>
+            {% empty %}<tr><td colspan="5" class="text-muted py-3 text-center">Todavía no hay pasos cargados para esta partida.</td></tr>{% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% if grupo.tareas %}
+    <div class="p-3 border-top">
+        <form method="post" class="row g-2 align-items-end">
+            {% csrf_token %}<input type="hidden" name="accion" value="cambiar">
+            <div class="col-12 col-lg-4"><label class="form-label" for="tarea{{ forloop.counter }}">Cambiar operación de un paso pendiente</label>
+                <select id="tarea{{ forloop.counter }}" name="tarea_id" class="form-select" required>
+                    {% for tarea in grupo.tareas %}{% if not tarea.hecho and not tarea.piezas_hechas %}
+                        <option value="{{ tarea.pk }}">Paso {{ tarea.paso }} · {{ tarea.operacion_detallada.nombre|truncatechars:50 }}</option>
+                    {% endif %}{% endfor %}
+                </select>
+            </div>
+            <div class="col-12 col-lg-6"><label class="form-label" for="nuevaop{{ forloop.counter }}">Nueva operación</label>
+                <select id="nuevaop{{ forloop.counter }}" name="operacion_id" class="form-select" required>
+                    <option value="">Selecciona una operación…</option>
+                    {% for op in operaciones %}<option value="{{ op.pk }}">{{ op.madre.nombre }} › {{ op.nombre }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="col-12 col-lg-2"><button type="submit" class="btn-inaher w-100">Guardar cambio</button></div>
+        </form>
+    </div>
+    {% endif %}
+    <div class="p-3 border-top bg-light">
+        <form method="post" class="row g-2 align-items-end">
+            {% csrf_token %}<input type="hidden" name="accion" value="agregar"><input type="hidden" name="partida_id" value="{{ grupo.partida.pk|default:'' }}">
+            <div class="col-12 col-lg-2"><label class="form-label" for="posicion{{ forloop.counter }}">Insertar en paso</label>
+                <input id="posicion{{ forloop.counter }}" type="number" class="form-control" name="posicion" min="1" value="{{ grupo.tareas|length|add:1 }}" required>
+            </div>
+            <div class="col-12 col-lg-8"><label class="form-label" for="insertarop{{ forloop.counter }}">Operación detallada</label>
+                <select id="insertarop{{ forloop.counter }}" name="operacion_id" class="form-select" required>
+                    <option value="">Selecciona una operación…</option>
+                    {% for op in operaciones %}<option value="{{ op.pk }}">{{ op.madre.nombre }} › {{ op.nombre }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="col-12 col-lg-2"><button type="submit" class="btn-inaher w-100">Agregar paso</button></div>
+        </form>
+    </div>
+</section>
+{% endfor %}
+{% endblock %}

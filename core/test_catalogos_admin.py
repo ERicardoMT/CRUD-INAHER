@@ -64,6 +64,73 @@ class EditorRutasTests(TestCase):
         self.client.force_login(captura)
         self.assertEqual(self.client.get(reverse("core:rutas")).status_code, 403)
 
+    def test_insertar_mover_y_quitar_reordena_sin_huecos(self):
+        """Control 11: insertar en medio, mover y borrar no requiere renumerar a mano."""
+        familia = FamiliaRuta.objects.create(nombre="IVH", modelos="IVH-")
+        pasos = [
+            PasoRuta.objects.create(familia=familia, madre=self.madre,
+                                    orden=i, detallada=f"Operación {i}")
+            for i in range(1, 4)
+        ]
+
+        url_nuevo = reverse("core:ruta_paso_nuevo", args=[familia.pk])
+        respuesta = self.client.post(url_nuevo, {
+            "orden": 2, "madre": self.madre.pk, "detallada": "Operación intermedia",
+            "condicion": "", "nota": "", "activo": "on",
+        })
+        self.assertEqual(respuesta.status_code, 302)
+        def orden_actual():
+            return list(familia.pasos.order_by("orden").values_list("orden", "detallada"))
+
+        self.assertEqual(orden_actual(), [
+            (1, "Operación 1"), (2, "Operación intermedia"),
+            (3, "Operación 2"), (4, "Operación 3"),
+        ])
+
+        respuesta = self.client.post(reverse("core:ruta_paso", args=[familia.pk, pasos[2].pk]), {
+            "orden": 1, "madre": self.madre.pk, "detallada": "Operación 3",
+            "condicion": "", "nota": "", "activo": "on",
+        })
+        self.assertEqual(respuesta.status_code, 302)
+        self.assertEqual(orden_actual(), [
+            (1, "Operación 3"), (2, "Operación 1"),
+            (3, "Operación intermedia"), (4, "Operación 2"),
+        ])
+
+        intermedia = familia.pasos.get(detallada="Operación intermedia")
+        self.client.post(reverse("core:ruta_paso_quitar", args=[intermedia.pk]))
+        self.assertEqual(orden_actual(), [
+            (1, "Operación 3"), (2, "Operación 1"), (3, "Operación 2"),
+        ])
+
+        # Un número fuera del final se convierte en el último, sin huecos.
+        respuesta = self.client.post(url_nuevo, {
+            "orden": 99, "madre": self.madre.pk, "detallada": "Operación final",
+            "condicion": "", "nota": "", "activo": "on",
+        })
+        self.assertEqual(respuesta.status_code, 302)
+        self.assertEqual(orden_actual()[-1], (4, "Operación final"))
+
+
+class ControlesCompactosTests(TestCase):
+    def setUp(self):
+        self.admin = User.objects.create_superuser("verificador", "v@inaher.mx", CLAVE)
+        self.client.force_login(self.admin)
+
+    def test_seleccion_de_pedidos_tiene_area_tactil(self):
+        from pedidos.models import Pedido
+
+        Pedido.objects.create(numero="CTRL-19")
+        respuesta = self.client.get(reverse("pedidos:lista"))
+        self.assertContains(respuesta, 'class="pedido-casilla-area"', count=2)
+        self.assertContains(respuesta, 'class="pedido-select-check form-check-input"')
+
+    def test_tarjetas_compactas_en_pedidos_y_designacion(self):
+        respuesta = self.client.get(reverse("pedidos:lista"))
+        self.assertContains(respuesta, "stats-grid-filtros")
+        respuesta = self.client.get(reverse("designaciones:hoy"))
+        self.assertContains(respuesta, "stats-grid-resumen")
+
 
 class TarifasYDiasTests(TestCase):
 

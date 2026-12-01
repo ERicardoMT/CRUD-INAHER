@@ -4060,3 +4060,97 @@ table.esta-ordenada .pedido-al-ordenar { display: inline-block; margin-bottom: 4
 }
 
 .ruta-partida-titulo { margin-bottom: 6px; color: var(--inaher-navy); font-size: 16px; font-weight: 800; }
+
+/* Control 30-nov: tarjetas compactas, sin afectar las del Inicio ni de Archivo. */
+.stats-grid-filtros,
+.stats-grid-resumen {
+    gap: 10px;
+}
+
+.stats-grid-filtros .stat-card,
+.stats-grid-resumen .stat-card {
+    display: flex;
+    min-width: 0;
+    min-height: 82px;
+    flex-direction: column;
+    justify-content: center;
+    gap: 5px;
+    padding: 10px 13px;
+}
+
+.stats-grid-filtros .stat-card-top,
+.stats-grid-resumen .stat-card-top {
+    gap: 7px;
+    color: var(--inaher-navy);
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.stats-grid-filtros .stat-card-top > strong,
+.stats-grid-resumen .stat-card-top > strong {
+    margin-left: auto;
+    color: var(--inaher-navy);
+    font-size: 24px;
+    line-height: 1.1;
+    white-space: nowrap;
+}
+
+.stats-grid-resumen .stat-card-top > strong.text-success { color: #187648; }
+.stats-grid-filtros .tono-red .stat-card-top > strong { color: #DC3545; }
+.stats-grid-filtros .tono-amber .stat-card-top > strong { color: #D97706; }
+.stats-grid-resumen .stat-card-top > strong small { font-size: 12px; }
+
+.stats-grid-filtros .stat-icon,
+.stats-grid-resumen .stat-icon {
+    flex: 0 0 26px;
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+    font-size: 14px;
+}
+
+.stats-grid-filtros .stat-card > small,
+.stats-grid-resumen .stat-card > small {
+    display: block;
+    font-size: 12px;
+    line-height: 1.25;
+}
+
+.stats-grid-resumen .progress { margin-top: 0 !important; }
+
+/* Área táctil de 44 px para cada casilla de Pedidos (incluida seleccionar todos). */
+table[data-tabla="pedidos"] .col-check { width: 52px; }
+.pedido-casilla-area {
+    display: grid;
+    width: 44px;
+    min-height: 44px;
+    place-items: center;
+    margin: 0 auto;
+    cursor: pointer;
+}
+.pedido-casilla-area .form-check-input {
+    width: 24px;
+    height: 24px;
+    margin: 0;
+    cursor: pointer;
+    border: 2px solid #8DA2BD;
+    border-radius: 5px;
+}
+.pedido-casilla-area:focus-within {
+    outline: 2px solid var(--inaher-teal);
+    outline-offset: 1px;
+    border-radius: 6px;
+}
+
+@media (max-width: 760px) {
+    .stats-grid-filtros,
+    .stats-grid-resumen { gap: 8px; }
+    .stats-grid-filtros .stat-card,
+    .stats-grid-resumen .stat-card { min-height: 76px; padding: 8px 10px; }
+    .stats-grid-filtros .stat-card-top,
+    .stats-grid-resumen .stat-card-top { font-size: 12px; }
+    .stats-grid-filtros .stat-card-top > strong,
+    .stats-grid-resumen .stat-card-top > strong { font-size: 20px; }
+    .stats-grid-filtros .stat-icon,
+    .stats-grid-resumen .stat-icon { flex-basis: 22px; width: 22px; height: 22px; font-size: 12px; }
+}

@@ -27,6 +27,7 @@ from eficiencia.calculos import COLUMNAS_COSTO, VER_COSTOS, costos_de, poner_cos
 from .forms import EntregaForm, PartidaFormSet, PedidoForm, mensaje_numero_ocupado, AdjuntoForm, DetenerForm
 from .models import Cliente, Entrega, EntregaPartida, MovimientoPedido, Pedido, porcentaje, texto_seguro, AdjuntoPedido
 from django.contrib.auth.decorators import permission_required
+from core.roles import ADMIN_RUTAS, puede
 
 
 # Tarjetas de arriba del listado: al hacer clic filtran la tabla.
@@ -278,6 +279,7 @@ class PedidoDetailView(DetailView):
         context = super().get_context_data(**kwargs)
         pedido = self.object
 
+        context["puede_administrar_rutas"] = puede(self.request.user, ADMIN_RUTAS)
         context["avance_partidas"] = pedido.avance_partidas()
         context["estados"] = Pedido.Estado.choices
         siguiente = self.request.GET.get("next", "")

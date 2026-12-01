@@ -41,6 +41,7 @@ INSTALLED_APPS = [
     # Aplicaciones del sistema INAHER
     "core",
     "pedidos",
+    "envios",
     "designaciones",
     "tiempos",
     "archivo",

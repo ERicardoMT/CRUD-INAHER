@@ -74,6 +74,12 @@
                     <span>Designación diaria</span>
                 </a>
 
+                {% if perms.envios.puede_enviar %}
+                <a href="{% url 'envios:lista' %}" class="sidebar-link{% if request.resolver_match.namespace == 'envios' %} is-active{% endif %}">
+                    <i class="bi bi-truck"></i><span>Envíos</span>
+                </a>
+                {% endif %}
+
                 <a
                     href="{% url 'eficiencia:tareas' %}"
                     class="sidebar-link{% if request.resolver_match.app_name == 'eficiencia' %} is-active{% endif %}"

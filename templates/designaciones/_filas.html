@@ -14,6 +14,12 @@
                 {% if g.pedido.fecha_salida %}<span>Sale {{ g.pedido.fecha_salida|date:"d/m/y" }}</span>{% endif %}
                 {% if g.alerta %}<span class="status-badge {{ g.alerta.clase }}">{{ g.alerta.texto }}</span>{% endif %}
             </span>
+            {% if g.pedido and permisos.administrador_rutas %}
+            <span class="d-flex flex-wrap gap-1" data-franja-acciones>
+                <a class="btn-outline-inaher btn-sm" href="{% url 'designaciones:editar_ruta_pedido' g.pedido.pk %}"><i class="bi bi-pencil"></i> Editar ruta</a>
+                <a class="btn-outline-danger-custom btn-sm" href="{% url 'designaciones:eliminar_ruta_pedido' g.pedido.pk %}"><i class="bi bi-trash"></i> Eliminar ruta</a>
+            </span>
+            {% endif %}
         </div>
     </td>
 </tr>

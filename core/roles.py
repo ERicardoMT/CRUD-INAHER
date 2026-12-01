@@ -22,6 +22,7 @@ from django.http import JsonResponse
 from django.shortcuts import redirect
 
 VER, IMPRIMIR, EDITAR, PALOMEAR, NUEVO_DIA = "ver", "imprimir", "editar", "palomear", "nuevo_dia"
+ADMIN_RUTAS = "administrador_rutas"
 
 PERMISO = {
     IMPRIMIR: "designaciones.imprimir_designacion",
@@ -35,12 +36,18 @@ def puede(user, accion):
         return True
     if not getattr(user, "is_authenticated", False):
         return False
+    if accion == ADMIN_RUTAS:
+        # La administración de rutas es exclusiva del rol Administrador de INAHER.
+        # No basta con recibir manualmente el permiso general editar_designacion.
+        from .usuarios import ADMINISTRADOR, rol_de
+
+        return bool(user.is_active and rol_de(user) == ADMINISTRADOR)
     return user.has_perm(PERMISO[accion])
 
 
 def permisos_de(user):
     """Para las plantillas: {"editar": True, ...}."""
-    return {accion: puede(user, accion) for accion in (VER, IMPRIMIR, EDITAR, PALOMEAR, NUEVO_DIA)}
+    return {accion: puede(user, accion) for accion in (VER, IMPRIMIR, EDITAR, PALOMEAR, NUEVO_DIA, ADMIN_RUTAS)}
 
 
 def nombre_de(user):

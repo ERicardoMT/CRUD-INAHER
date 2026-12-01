@@ -12,10 +12,12 @@ from django.urls import reverse
 def es_solo_trabajador(user):
     if not getattr(user, "is_authenticated", False) or user.is_staff or user.is_superuser:
         return False
-    if user.get_all_permissions():
-        return False
+    from .usuarios import TRABAJADOR, rol_de
+
     operario = getattr(user, "operario", None) if hasattr(user, "operario") else None
-    return bool(operario and operario.activo)
+    return bool(operario and operario.activo and (
+        rol_de(user) == TRABAJADOR or not user.get_all_permissions()
+    ))
 
 
 class SoloSuLista:
@@ -28,5 +30,8 @@ class SoloSuLista:
 
     def __call__(self, request):
         if es_solo_trabajador(request.user) and not request.path.startswith(self.PERMITIDAS):
+            # El permiso explícito solo abre Envíos, no las demás pantallas administrativas.
+            if request.path.startswith("/envios/") and request.user.has_perm("envios.puede_enviar"):
+                return self.get_response(request)
             return redirect(reverse("mi_lista"))
         return self.get_response(request)

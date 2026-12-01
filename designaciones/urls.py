@@ -1,5 +1,5 @@
 from django.urls import path
-from . import views, rutas_api
+from . import views, rutas_api, rutas_pedido
 
 app_name = "designaciones"
 
@@ -23,4 +23,6 @@ urlpatterns = [
     path("api/minutos-ruta/", views.api_minutos_ruta, name="api_minutos_ruta"),
     path("api/catalogo-rutas/", rutas_api.catalogo_rutas, name="api_catalogo_rutas"),
     path("cargar-ruta/", views.cargar_ruta, name="cargar_ruta"),
+    path("pedido/<int:pk>/editar-ruta/", rutas_pedido.editar, name="editar_ruta_pedido"),
+    path("pedido/<int:pk>/eliminar-ruta/", rutas_pedido.eliminar, name="eliminar_ruta_pedido"),
 ]

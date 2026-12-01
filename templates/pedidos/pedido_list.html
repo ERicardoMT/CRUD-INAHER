@@ -68,9 +68,9 @@
     <a href="?ver={{ t.clave }}&orden={{ orden }}" class="stat-card stat-card-link tono-{{ t.tono }}{% if t.clave == filtro %} is-active{% endif %}"{% if t.clave == filtro %} aria-current="true"{% endif %}>
         <div class="stat-card-top">
             <span>{{ t.emoji }} {{ t.titulo }}</span>
+            <strong>{{ t.valor }}</strong>
             <span class="stat-icon"><i class="bi {{ t.icono }}"></i></span>
         </div>
-        <strong>{{ t.valor }}</strong>
         <small>{{ t.texto }}</small>
     </a>
     {% endfor %}
@@ -120,7 +120,9 @@
             <thead>
                 <tr>
                     <th class="col-check">
-                        <input type="checkbox" class="form-check-input" onclick="toggleSelectAllPedidos(this)" aria-label="Seleccionar todos">
+                        <label class="pedido-casilla-area" title="Seleccionar todos los pedidos">
+                            <input type="checkbox" class="form-check-input" onclick="toggleSelectAllPedidos(this)" aria-label="Seleccionar todos los pedidos">
+                        </label>
                     </th>
                     <th># Pedido</th>
                     <th>Cliente</th>
@@ -140,8 +142,10 @@
                 {% for pedido in pedidos %}
                 <tr class="fila-tarjeta{% if pedido.detenido %} fila-detenida{% endif %}">
                     <td class="col-check">
-                        <input type="checkbox" name="pedido_ids" value="{{ pedido.id }}" form="formSeleccion"
-                               class="pedido-select-check form-check-input" aria-label="Seleccionar pedido {{ pedido.numero }}">
+                        <label class="pedido-casilla-area" title="Seleccionar pedido {{ pedido.numero }}">
+                            <input type="checkbox" name="pedido_ids" value="{{ pedido.id }}" form="formSeleccion"
+                                   class="pedido-select-check form-check-input" aria-label="Seleccionar pedido {{ pedido.numero }}">
+                        </label>
                     </td>
                     <td data-label="# Pedido">
                         <a href="{% url 'pedidos:detalle' pedido.pk %}" class="fw-bold text-primary">#{{ pedido.numero }}</a>

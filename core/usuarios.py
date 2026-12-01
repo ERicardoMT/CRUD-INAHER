@@ -48,6 +48,7 @@ PERMISOS_ROL = {
         "eficiencia.capturar_tiempos", "eficiencia.cambiar_estandar", "eficiencia.ver_direccion",
         "tiempos.administrar_estudio",
         "auth.add_user", "auth.change_user", "auth.view_user",
+        "envios.puede_enviar",
     ],
     CAPTURA: [
         "designaciones.imprimir_designacion",
@@ -149,6 +150,10 @@ class UsuarioForm(forms.Form):
         label="Persona de Catálogos", queryset=Operario.objects.none(), required=False,
         help_text="Trabajador: si la dejas vacía, se crea sola con su nombre (o se liga a la que ya se llame así).",
     )
+    puede_enviar = forms.BooleanField(
+        required=False, label="Puede enviar",
+        help_text="Permite registrar envíos, fotos, guías y firmas. El rol Administrador siempre tiene acceso.",
+    )
     password1 = forms.CharField(label="Contraseña", strip=False, widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}))
     password2 = forms.CharField(label="Repite la contraseña", strip=False, widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}))
 
@@ -163,7 +168,9 @@ class UsuarioForm(forms.Form):
         if usuario:
             del self.fields["password1"]
             del self.fields["password2"]
+            self.fields["puede_enviar"].initial = usuario.has_perm("envios.puede_enviar")
         _clases(self)
+        self.fields["puede_enviar"].widget.attrs["class"] = "form-check-input"
         self.fields["rol"].widget.attrs.pop("class", None)
 
     def clean_username(self):
@@ -215,6 +222,14 @@ class UsuarioForm(forms.Form):
             user.set_password(datos["password1"])
         user.save()
         asignar_rol(user, datos["rol"])
+        permiso_envios = Permission.objects.filter(
+            content_type__app_label="envios", codename="puede_enviar",
+        ).first()
+        if permiso_envios:
+            if datos.get("puede_enviar") and datos["rol"] != ADMINISTRADOR:
+                user.user_permissions.add(permiso_envios)
+            else:
+                user.user_permissions.remove(permiso_envios)
 
         # Persona de Catálogos: el trabajador siempre tiene una (se crea sola si no se eligió)
         persona = datos.get("persona")

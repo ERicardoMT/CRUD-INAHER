@@ -47,6 +47,14 @@
             {% include "pedidos/_campo.html" with field=form.persona ayuda=form.persona.help_text %}
         </div>
 
+        <div class="form-check my-3">
+            {{ form.puede_enviar }}
+            <label class="form-check-label" for="{{ form.puede_enviar.id_for_label }}">
+                <strong>Puede enviar</strong> · autoriza el módulo Envíos
+            </label>
+            <div class="form-text">{{ form.puede_enviar.help_text }}</div>
+        </div>
+
         <div class="form-footer">
             <a href="{% url 'core:usuarios' %}" class="btn-outline-inaher">Cancelar</a>
             <button type="submit" class="btn-inaher"><i class="bi bi-check2"></i> {% if usuario %}Guardar cambios{% else %}Dar de alta{% endif %}</button>
