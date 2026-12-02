@@ -15,14 +15,17 @@
     .firma { min-width: 120px; }
     .acciones { margin-bottom: 14px; }
     button { padding: 8px 16px; border: 0; border-radius: 8px; background: #203D6B; color: #FFF; font-weight: 700; cursor: pointer; }
-    @media print { .acciones { display: none; } body { margin: 10mm; } }
+    .tabla { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .tabla table { min-width: 640px; }
+    @media (max-width: 600px) { body { margin: 14px; } h1 { font-size: 17px; } }
+    @media print { .acciones { display: none; } body { margin: 10mm; } .tabla { overflow: visible; } .tabla table { min-width: 0; } }
 </style>
 </head>
 <body>
 <div class="acciones"><button type="button" onclick="window.print()">Imprimir</button></div>
 <h1>INAHER · Vulcanizado · hoja de la semana</h1>
 <p>Del {{ lunes|date:"l j \d\e F" }} al {{ sabado|date:"l j \d\e F \d\e Y" }}. Se anotan a mano los mismos números que en la app y se firma cada día.</p>
-<table>
+<div class="tabla"><table>
     <thead>
         <tr><th>Día</th><th>Modelo</th><th>Pz por tandada</th><th>Tandadas plan</th><th>Objetivo</th><th>Tandadas</th><th>Buenas</th><th>Merma</th><th class="firma">Firma</th></tr>
     </thead>
@@ -45,6 +48,6 @@
         {% endif %}
         {% endfor %}
     </tbody>
-</table>
+</table></div>
 </body>
 </html>

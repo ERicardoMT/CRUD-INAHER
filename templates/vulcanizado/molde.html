@@ -38,7 +38,7 @@
 
     <section class="px-card">
         <h2 class="px-card-titulo">Fotos («Más info»)</h2>
-        <div class="px-grid-2">
+        <div class="px-grid-2 es-fotos">
             {% for campo in form %}{% if campo.name == "foto_molde" or campo.name == "foto_pieza" %}
             <div>
                 <label class="px-label" for="{{ campo.id_for_label }}">{{ campo.label }}</label>

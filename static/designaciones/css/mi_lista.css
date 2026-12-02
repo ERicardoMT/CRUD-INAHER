@@ -521,3 +521,14 @@ body {
     text-decoration: none;
 }
 .ml-ir-a:hover { background: rgba(255, 255, 255, 0.2); color: #FFFFFF; }
+
+/* Encabezado con accesos a Envíos / Vulcanizado: en celular, Salir solo con ícono y el nombre se recorta */
+.ml-quien { flex: 1 1 auto; overflow: hidden; }
+.ml-nombre { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 480px) {
+    .ml-arriba-der { gap: 6px; }
+    .ml-salir-texto { display: none; }
+    .ml-salir button { padding: 0; }
+    .ml-ir-a { width: 40px; height: 40px; }
+    .ml-conteo { font-size: 12.5px; }
+}

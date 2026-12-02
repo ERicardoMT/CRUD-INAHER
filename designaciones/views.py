@@ -343,18 +343,6 @@ def asignar_persona(request):
     return _a_la_pantalla(request)
 
 
-@require_POST
-@requiere(EDITAR)
-def actualizar_moldes(request, pk):
-    """Vulcanizado del día: dos textos libres; no crean tareas ni suman minutos."""
-    designacion = get_object_or_404(DesignacionDia, pk=pk)
-    designacion.molde_1 = request.POST.get("molde_1", "").strip()[:150]
-    designacion.molde_2 = request.POST.get("molde_2", "").strip()[:150]
-    designacion.save(update_fields=["molde_1", "molde_2"])
-    messages.success(request, "Moldes de vulcanizado actualizados.")
-    return _a_la_pantalla(request)
-
-
 # ---------------------------------------------------------------- Nuevo día (regla 9)
 
 def _fecha_de(tarea):

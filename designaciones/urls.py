@@ -13,7 +13,6 @@ urlpatterns = [
     path("tareas/quitar/", views.quitar_seleccionadas, name="quitar_seleccionadas"),
     path("tareas/deshacer/", views.deshacer_quitar, name="deshacer_quitar"),
     path("tareas/asignar/", views.asignar_persona, name="asignar_persona"),
-    path("moldes/<int:pk>/", views.actualizar_moldes, name="actualizar_moldes"),
     path("nuevo-dia/", views.nuevo_dia, name="nuevo_dia"),
     path("imprimir/", views.imprimir_lista, name="imprimir_lista"),
     path("exportar/", views.exportar_excel, name="exportar_excel"),

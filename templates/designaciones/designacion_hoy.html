@@ -79,40 +79,10 @@
 </div>
 {% endif %}
 
-<div class="vulcanizado-banner mb-4">
-    <div class="vulcanizado-header">
-        <div class="d-flex align-items-center gap-2">
-            <span class="fs-5">🔥</span>
-            <strong>Vulcanizado del día (Ernesto) — 2 moldes</strong>
-        </div>
-        <small class="text-muted">Texto libre: no crea tareas ni suma minutos. Se vacía con Nuevo día.</small>
-    </div>
-    <form method="post" action="{% url 'designaciones:actualizar_moldes' designacion.id %}" class="vulcanizado-form">
-        {% csrf_token %}
-        <input type="hidden" name="orden" value="{{ orden }}">
-        <div class="row g-2 align-items-center">
-            <div class="col-12 col-md-5">
-                <div class="input-group input-group-sm">
-                    <span class="input-group-text bg-light text-muted">Molde 1:</span>
-                    <input type="text" name="molde_1" value="{{ designacion.molde_1 }}" maxlength="150" class="form-control" placeholder="Ej. M-338" {% if not permisos.editar %}readonly{% endif %}>
-                </div>
-            </div>
-            <div class="col-12 col-md-5">
-                <div class="input-group input-group-sm">
-                    <span class="input-group-text bg-light text-muted">Molde 2:</span>
-                    <input type="text" name="molde_2" value="{{ designacion.molde_2 }}" maxlength="150" class="form-control" placeholder="Ej. SPORT" {% if not permisos.editar %}readonly{% endif %}>
-                </div>
-            </div>
-            {% if permisos.editar %}
-            <div class="col-12 col-md-2">
-                <button type="submit" class="btn-inaher btn-sm w-100">
-                    <i class="bi bi-save"></i> Guardar
-                </button>
-            </div>
-            {% endif %}
-        </div>
-    </form>
-</div>
+{# El vulcanizado ya no va aquí: es su propio módulo (correcciones 22 y 24) #}
+{% if perms.vulcanizado.administrar_vulcanizado %}
+<p class="small text-muted mb-2"><i class="bi bi-fire"></i> El vulcanizado del día está en su módulo: <a href="{% url 'vulcanizado:plan' %}">Vulcanizado › Plan del día</a>.</p>
+{% endif %}
 
 <!-- ================= TARJETAS DE TODO EL DÍA ================= -->
 <section class="stats-grid stats-grid-4 stats-grid-resumen mb-3" id="zonaTarjetas">
