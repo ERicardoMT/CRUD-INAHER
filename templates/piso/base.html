@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% load static %}
+{# Pantallas de celular (Envíos y Vulcanizado): sin barra lateral, como «Mi lista de hoy». #}
+
+{% block extra_css %}
+<meta name="theme-color" content="#203D6B">
+<link rel="stylesheet" href="{% static 'css/piso.css' %}">
+{% endblock %}
+
+{% block pagina %}
+<div class="px-app{% block clase_app %}{% endblock %}">
+    {% block encabezado %}{% endblock %}
+    {% if messages %}
+    <div class="px-mensajes" role="status">
+        {% for m in messages %}<div class="px-mensaje{% if m.tags == 'error' %} es-error{% endif %}">{{ m }}</div>{% endfor %}
+    </div>
+    {% endif %}
+    {% block cuerpo %}{% endblock %}
+</div>
+{% block fuera %}{% endblock %}
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/piso.js' %}"></script>
+{% endblock %}

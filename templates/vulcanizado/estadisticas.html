@@ -1,0 +1,70 @@
+{% extends "piso/base.html" %}
+{% block title %}Estadísticas · Vulcanizado | INAHER{% endblock %}
+
+{% block encabezado %}
+<header class="px-head">
+    <div class="px-head-top">
+        <a href="{% url 'vulcanizado:bitacora' %}?semana={{ inicio|date:'Y-m-d' }}" class="px-volver"><i class="bi bi-chevron-left"></i> Bitácora</a>
+        <div class="px-head-der">{% include "piso/_salidas.html" %}</div>
+    </div>
+    <div class="px-head-top">
+        <h1>Estadísticas</h1>
+        <nav class="px-segmento" aria-label="Periodo">
+            <a href="?periodo=semana&fecha={{ inicio|date:'Y-m-d' }}" class="{% if periodo == 'semana' %}es-activo{% endif %}">Semana</a>
+            <a href="?periodo=mes&fecha={{ inicio|date:'Y-m-d' }}" class="{% if periodo == 'mes' %}es-activo{% endif %}">Mes</a>
+        </nav>
+    </div>
+    <div class="px-pills">
+        <a href="?periodo={{ periodo }}&fecha={{ anterior|date:'Y-m-d' }}" class="px-pill" aria-label="Anterior"><i class="bi bi-chevron-left"></i></a>
+        <span class="px-pill es-blanca">{% if periodo == "mes" %}{{ inicio|date:"F Y"|capfirst }}{% else %}{{ inicio|date:"j" }} al {{ fin|date:"j \d\e F" }}{% endif %}{% if quien %} · {{ quien }}{% endif %}</span>
+        {% if not es_actual %}<a href="?periodo={{ periodo }}&fecha={{ siguiente|date:'Y-m-d' }}" class="px-pill" aria-label="Siguiente"><i class="bi bi-chevron-right"></i></a>{% endif %}
+    </div>
+    {% include "vulcanizado/_tabs.html" %}
+</header>
+{% endblock %}
+
+{% block cuerpo %}
+<div class="px-cuerpo">
+    <section class="px-card">
+        <h2 class="px-card-titulo">{{ quien|default:"Quien vulcaniza" }} · ¿cumplió el objetivo?</h2>
+        <div><strong class="px-num" style="font-size:30px">{{ cumplio }}</strong> <span class="fw-bold">de {{ dias }} día{{ dias|pluralize }} cumplió</span></div>
+        <div class="px-tramos" aria-hidden="true">
+            <span class="es-verde" style="width:{{ ancho.cumplio }}%"></span><span class="es-naranja" style="width:{{ ancho.cerca }}%"></span><span class="es-rojo" style="width:{{ ancho.abajo }}%"></span>
+        </div>
+        <div class="px-kpis" style="gap:0;margin-top:6px">
+            <div><b class="px-verde" style="font-size:18px">{{ cumplio }}</b><div class="px-mini">cumplió (100 %)</div></div>
+            <div><b class="px-ambar" style="font-size:18px">{{ cerca }}</b><div class="px-mini">cerca (90 a 99 %)</div></div>
+            <div><b class="px-rojo" style="font-size:18px">{{ abajo }}</b><div class="px-mini">abajo de 90 %</div></div>
+        </div>
+    </section>
+
+    <section class="px-kpis">
+        <div class="px-kpi"><strong>{% if pct is not None %}{{ pct }} %{% else %}—{% endif %}</strong><small>del objetivo ({{ buenas }} de {{ objetivo }} pz)</small></div>
+        <div class="px-kpi"><strong>{{ merma_pct }} %</strong><small>merma ({{ merma }} pz)</small></div>
+        <div class="px-kpi"><strong>{{ a_tiempo }}</strong><small>reportes a tiempo de {{ debidos }}</small></div>
+    </section>
+
+    <section class="px-card">
+        <h2 class="px-card-titulo">Moldes · cuántas veces se usaron</h2>
+        {% for f in moldes %}
+        <div style="margin-top:{% if forloop.first %}0{% else %}12px{% endif %}">
+            <div class="px-fila"><strong class="px-num">{{ f.molde.modelo }}</strong><span class="px-mini fw-bold">{{ f.veces }} {% if f.veces == 1 %}vez{% else %}veces{% endif %}</span></div>
+            <div class="px-barra" style="margin-top:4px"><span style="width:{{ f.ancho }}%"></span></div>
+            <div class="px-mini {% if f.pct is not None and f.pct < 95 or f.merma_pct >= 2 %}px-rojo{% else %}px-verde{% endif %} fw-bold" style="margin-top:2px">Cumplió {% if f.pct is not None %}{{ f.pct }} %{% else %}—{% endif %} · merma {{ f.merma_pct }} %</div>
+        </div>
+        {% empty %}
+        <div class="px-mini">Todavía no hay reportes enviados en {% if periodo == "mes" %}este mes{% else %}esta semana{% endif %}.</div>
+        {% endfor %}
+        <p class="px-mini" style="margin:10px 0 0">Se usaron {{ moldes|length }} de {{ total_moldes }} moldes {% if periodo == "mes" %}este mes{% else %}esta semana{% endif %}.</p>
+    </section>
+
+    <section class="px-card">
+        <h2 class="px-card-titulo">También</h2>
+        <p class="px-sub" style="margin:0 0 6px">{% if nota_top %}Nota más repetida de {{ quien|default:"quien vulcaniza" }}: {{ nota_top.0|lower }} ({{ nota_top.1 }} día{{ nota_top.1|pluralize }}).{% else %}Sin notas de qué pasó.{% endif %}</p>
+        {% if mejor %}<p class="px-sub" style="margin:0 0 6px">Mejor día: {{ mejor.dias }} ({{ mejor.pct }} %).{% if peor %} Peor día: {{ peor.dias }} ({{ peor.pct }} %).{% endif %}</p>{% endif %}
+        {% if tarde or sin_reporte %}<p class="px-sub" style="margin:0 0 6px">{{ tarde }} enviado{{ tarde|pluralize }} tarde · {{ sin_reporte }} sin reporte.</p>{% endif %}
+        <p class="px-sub" style="margin:0">Moldes con observación pendiente: {{ total_pendientes }} ({{ pendientes.pernos }} pernos, {{ pendientes.rebaba }} rebaba, {{ pendientes.pulir }} pulir{% if pendientes.otra %}, {{ pendientes.otra }} otra{% endif %}).</p>
+        {% if falta_firma %}<p class="px-sub px-ambar" style="margin:6px 0 0">Falta marcar la hoja como anotada y firmada.</p>{% endif %}
+    </section>
+</div>
+{% endblock %}

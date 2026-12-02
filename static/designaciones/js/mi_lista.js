@@ -25,6 +25,9 @@
     function medirEncabezado() {
         const encabezado = app.querySelector(".ml-encabezado");
         if (encabezado) document.documentElement.style.setProperty("--ml-alto-encabezado", `${encabezado.offsetHeight}px`);
+        // Barra de avance: el ancho viene en data-avance (sin {{ }} dentro de style)
+        const barra = app.querySelector("[data-avance]");
+        if (barra) barra.style.width = `${barra.dataset.avance}%`;
     }
 
     function abrir(articulo, si) {

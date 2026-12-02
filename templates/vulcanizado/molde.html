@@ -1,0 +1,64 @@
+{% extends "piso/base.html" %}
+{% block title %}{% if molde %}{{ molde.modelo }}{% else %}Nuevo molde{% endif %} · Vulcanizado | INAHER{% endblock %}
+
+{% block encabezado %}
+<header class="px-head">
+    <div class="px-head-top">
+        <a href="{% url 'vulcanizado:moldes' %}" class="px-volver"><i class="bi bi-chevron-left"></i> Catálogo de moldes</a>
+        <div class="px-head-der">{% include "piso/_salidas.html" %}</div>
+    </div>
+    <h1>{% if molde %}{{ molde.modelo }}{% else %}Nuevo molde{% endif %}</h1>
+</header>
+{% endblock %}
+
+{% block cuerpo %}
+<form method="post" enctype="multipart/form-data" class="px-cuerpo" novalidate>
+    {% csrf_token %}
+    {% for e in form.non_field_errors %}<div class="px-aviso es-rojo">{{ e }}</div>{% endfor %}
+    <section class="px-card">
+        <div class="px-grid-2">
+            {% for campo in form %}
+            {% if campo.name in "modelo condicion num_moldes piezas_tandada tiempo_min gramaje_g" %}
+            <div>
+                <label class="px-label" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+                {{ campo }}
+                {% for e in campo.errors %}<div class="px-error">{{ e }}</div>{% endfor %}
+            </div>
+            {% endif %}
+            {% endfor %}
+        </div>
+        <div style="margin-top:8px">
+            <label class="px-label" for="{{ form.notas.id_for_label }}">Notas (las ve quien vulcaniza en «Más info»)</label>{{ form.notas }}
+        </div>
+        <div class="px-mis-notas" style="margin-top:10px">
+            <label class="fw-bold d-block" for="{{ form.mis_notas.id_for_label }}"><i class="bi bi-lock"></i> Mis notas (quien vulcaniza no las ve)</label>
+            {{ form.mis_notas }}
+        </div>
+    </section>
+
+    <section class="px-card">
+        <h2 class="px-card-titulo">Fotos («Más info»)</h2>
+        <div class="px-grid-2">
+            {% for campo in form %}{% if campo.name == "foto_molde" or campo.name == "foto_pieza" %}
+            <div>
+                <label class="px-label" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+                {% if campo.value %}<img src="{{ campo.value.url }}" alt="{{ campo.label }}" style="width:100%;height:110px;object-fit:cover;border-radius:10px;margin-bottom:6px">{% endif %}
+                {{ campo }}
+                {% for e in campo.errors %}<div class="px-error">{{ e }}</div>{% endfor %}
+            </div>
+            {% endif %}{% endfor %}
+        </div>
+    </section>
+
+    <section class="px-card">
+        <h2 class="px-card-titulo">Observación del molde</h2>
+        <div class="px-grid-2">
+            <div><label class="px-label" for="{{ form.observacion.id_for_label }}">{{ form.observacion.label }}</label>{{ form.observacion }}</div>
+            <div><label class="px-label" for="{{ form.observacion_texto.id_for_label }}">{{ form.observacion_texto.label }}</label>{{ form.observacion_texto }}</div>
+        </div>
+        <label class="d-flex align-items-center gap-2" style="margin-top:10px">{{ form.activo }} Activo (sale en la lista del Plan del día)</label>
+    </section>
+
+    <button type="submit" class="px-btn es-teal">Guardar molde</button>
+</form>
+{% endblock %}

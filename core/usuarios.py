@@ -31,7 +31,7 @@ ROLES = {
     TRABAJADOR: "Trabajador",
 }
 DESCRIPCION_ROL = {
-    ADMINISTRADOR: "Todo el sistema: Pedidos, Designación (rutas, ✓, Nuevo día), Catálogos, Eficiencia, Archivo y usuarios.",
+    ADMINISTRADOR: "Todo el sistema: Pedidos, Designación (rutas, ✓, Nuevo día), Catálogos, Eficiencia, Archivo, Vulcanizado y usuarios.",
     CAPTURA: "Ve todo el sistema e imprime y exporta. No cambia datos de Designación.",
     TRABAJADOR: "Solo «Mi lista de hoy» en su celular: palomea sus tareas y anota piezas.",
 }
@@ -47,6 +47,7 @@ PERMISOS_ROL = {
         "pedidos.palomear_seguimiento", "pedidos.desarchivar_pedido", "pedidos.exportar_tareas",
         "eficiencia.capturar_tiempos", "eficiencia.cambiar_estandar", "eficiencia.ver_direccion",
         "tiempos.administrar_estudio",
+        "vulcanizado.administrar_vulcanizado",
         "auth.add_user", "auth.change_user", "auth.view_user",
         "envios.puede_enviar",
     ],

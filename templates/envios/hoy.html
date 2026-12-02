@@ -1,0 +1,94 @@
+{% extends "piso/base.html" %}
+{% block title %}Por enviar hoy | INAHER{% endblock %}
+
+{% block encabezado %}
+<header class="px-head">
+    <div class="px-head-top">
+        <div>
+            <div class="px-eyebrow">INAHER · Envíos</div>
+            <h1>Por enviar hoy</h1>
+        </div>
+        <div class="px-head-der"><span>{{ hoy|date:"D j M"|lower }}</span>{% include "piso/_salidas.html" %}</div>
+    </div>
+    <div class="px-pills" aria-label="Horas de corte">
+        {% for c in cortes %}<span class="px-pill es-{{ c.estado }}">{{ c.nombre }} {{ c.hora|time:"H:i" }}</span>{% endfor %}
+    </div>
+</header>
+{% endblock %}
+
+{% block cuerpo %}
+<div class="px-cuerpo">
+    <section class="px-kpis">
+        <div class="px-kpi"><strong>{{ conteo.por_salir }}</strong><small>por salir</small></div>
+        <div class="px-kpi es-verde"><strong>{{ conteo.salieron }}</strong><small>ya salieron</small></div>
+        <div class="px-kpi{% if conteo.sin_foto %} es-rojo{% endif %}"><strong>{{ conteo.sin_foto }}</strong><small>sin foto</small></div>
+    </section>
+    <p class="px-ayuda">Toca un pedido y elige si es foráneo o local.</p>
+
+    {% for f in pendientes %}
+    {% with p=f.pedido e=f.envio %}
+    <a class="px-card" href="{% if e %}{% url 'envios:ficha' e.pk %}{% else %}{% url 'envios:elegir' p.pk %}{% endif %}"
+       {% if not e %}data-elegir-tipo="{% url 'envios:tipo' p.pk %}" data-titulo="#{{ p.numero }} · {{ p.cliente.nombre|default:'Sin cliente' }}"{% endif %}>
+        <div class="px-fila">
+            <div><span class="px-num">#{{ p.numero }}</span> · {{ p.cliente.nombre|default:"Sin cliente" }}</div>
+            {% if f.paso == "listo" %}<span class="px-badge es-verde">Listo</span>
+            {% elif f.paso == "empacado" %}<span class="px-badge es-ambar">Empacado</span>
+            {% else %}<span class="px-badge">Por empacar</span>{% endif %}
+        </div>
+        <div class="px-sub">{% for pa in p.partidas.all|slice:":2" %}{% if not forloop.first %} · {% endif %}{{ pa.cantidad }} · {{ pa.descripcion }}{% endfor %}{% if p.partidas.all|length > 2 %} · +{{ p.partidas.all|length|add:"-2" }}{% endif %}</div>
+        <div class="px-fila" style="margin-top:8px">
+            {% if e %}<span class="px-badge {% if e.tipo == 'LOCAL' %}es-naranja{% else %}es-teal{% endif %}">{{ e.get_tipo_display }}</span>
+            {% else %}<span class="px-chip-elegir">Elegir foráneo o local</span>{% endif %}
+            {% if f.fotos_faltan %}<span class="px-mini px-rojo fw-bold"><i class="bi bi-camera"></i> {% if e and e.fotos.all %}Faltan {{ f.fotos_faltan }}{% else %}Sin foto{% endif %}</span>
+            {% else %}<span class="px-mini px-verde fw-bold"><i class="bi bi-camera"></i> {{ e.fotos.all|length }} fotos</span>{% endif %}
+        </div>
+        <div class="px-mini" style="margin-top:6px">{{ f.empaque.texto }}{% if p.fecha_salida and p.fecha_salida < hoy %} · <span class="px-rojo">debía salir {{ p.fecha_salida|date:"d/m" }}</span>{% endif %}</div>
+    </a>
+    {% endwith %}
+    {% endfor %}
+
+    {% for f in salieron %}
+    {% with p=f.entrega.pedido %}
+    <a class="px-card" href="{% url 'envios:ver_entrega' f.entrega.pk %}">
+        <div class="px-fila">
+            <div><span class="px-num">#{{ p.numero }}</span> · {{ p.cliente.nombre|default:"Sin cliente" }}</div>
+            <span class="px-badge es-verde">{% if f.local %}Entregado{% else %}Enviado{% endif %}</span>
+        </div>
+        <div class="px-sub">{{ f.entrega.cantidad }} pzas · {{ p.descripcion|truncatechars:60 }}</div>
+        <div class="px-fila" style="margin-top:8px">
+            <span class="px-badge {% if f.local %}es-naranja{% else %}es-teal{% endif %}">{% if f.local %}Local{% else %}Foráneo{% endif %}</span>
+            {% if f.fotos %}<span class="px-mini px-verde fw-bold"><i class="bi bi-camera"></i> {{ f.fotos }} foto{{ f.fotos|pluralize }}</span>
+            {% else %}<span class="px-mini px-rojo fw-bold"><i class="bi bi-camera"></i> Sin foto</span>{% endif %}
+        </div>
+        <div class="px-mini" style="margin-top:6px">{{ f.detalle }}{% if f.entrega.registrada_por %} · {{ f.entrega.registrada_por }}{% endif %}</div>
+    </a>
+    {% endwith %}
+    {% endfor %}
+
+    {% if not pendientes and not salieron %}
+    <div class="px-card px-vacio"><i class="bi bi-truck"></i>Hoy no hay pedidos por enviar.</div>
+    {% endif %}
+
+    <a href="{% url 'envios:historial' %}" class="px-btn es-borde"><i class="bi bi-search"></i> Buscar envíos anteriores</a>
+</div>
+{% endblock %}
+
+{% block fuera %}
+<div class="px-velo" id="hojaTipo" hidden>
+    <div class="px-hoja" role="dialog" aria-modal="true" aria-labelledby="hojaTitulo">
+        <div class="px-mini" data-hoja-pedido></div>
+        <h2 id="hojaTitulo">¿Foráneo o local?</h2>
+        <form method="post">{% csrf_token %}
+            <button type="submit" name="tipo" value="FORANEO" class="px-elegir es-foraneo">
+                <i class="bi bi-truck"></i><span><strong>Foráneo</strong><small>Se va por paquetería, con guía</small></span>
+            </button>
+        </form>
+        <form method="post">{% csrf_token %}
+            <button type="submit" name="tipo" value="LOCAL" class="px-elegir es-local">
+                <i class="bi bi-person"></i><span><strong>Local</strong><small>Lo recogen aquí</small></span>
+            </button>
+        </form>
+        <button type="button" class="px-btn es-borde" data-cerrar-hoja style="margin-top:10px">Cancelar</button>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,24 @@
+{% extends "piso/base.html" %}
+{% block title %}¿Foráneo o local? | INAHER{% endblock %}
+{% block encabezado %}
+<header class="px-head">
+    <a href="{% url 'envios:hoy' %}" class="px-volver"><i class="bi bi-chevron-left"></i> Por enviar hoy</a>
+    <div class="px-eyebrow">#{{ pedido.numero }} · {{ pedido.cliente.nombre|default:"Sin cliente" }}</div>
+    <h1>¿Foráneo o local?</h1>
+</header>
+{% endblock %}
+{% block cuerpo %}
+<div class="px-cuerpo">
+    <form method="post" action="{% url 'envios:tipo' pedido.pk %}">{% csrf_token %}
+        <button type="submit" name="tipo" value="FORANEO" class="px-elegir es-foraneo">
+            <i class="bi bi-truck"></i><span><strong>Foráneo</strong><small>Se va por paquetería, con guía</small></span>
+        </button>
+    </form>
+    <form method="post" action="{% url 'envios:tipo' pedido.pk %}">{% csrf_token %}
+        <button type="submit" name="tipo" value="LOCAL" class="px-elegir es-local">
+            <i class="bi bi-person"></i><span><strong>Local</strong><small>Lo recogen aquí</small></span>
+        </button>
+    </form>
+    <a href="{% url 'envios:hoy' %}" class="px-btn es-borde">Cancelar</a>
+</div>
+{% endblock %}

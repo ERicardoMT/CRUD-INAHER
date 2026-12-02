@@ -1,7 +1,7 @@
 from django.urls import path
 from designaciones import rutas_editor
 
-from . import configuracion, usuarios, views
+from . import configuracion, permisos_piso, usuarios, views
 from django.contrib.auth import views as auth_views
 
 from .forms import EntrarForm
@@ -41,5 +41,7 @@ urlpatterns = [
     path("configuracion/usuarios/<int:pk>/contrasena/", usuarios.contrasena, name="usuario_contrasena"),
     path("configuracion/usuarios/<int:pk>/baja/", usuarios.baja, name="usuario_baja"),
     path("configuracion/usuarios/<int:pk>/reactivar/", usuarios.reactivar, name="usuario_reactivar"),
+    path("configuracion/usuarios/envios/", permisos_piso.lista, name="permisos_piso"),
+    path("configuracion/usuarios/<int:pk>/permiso/<slug:clave>/", permisos_piso.cambiar, name="permiso_piso_cambiar"),
     path("modulos/<slug:slug>/", views.modulo_pendiente, name="modulo_pendiente"),
 ]

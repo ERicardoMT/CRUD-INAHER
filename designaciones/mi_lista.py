@@ -201,8 +201,8 @@ def anotar_piezas(request, pk):
 
 def entrada(request):
     """Después de entrar: quien solo tiene su lista va directo a ella; el administrador, al panel."""
-    from core.acceso import es_solo_trabajador
+    from core.acceso import es_de_piso, inicio_de
 
-    if es_solo_trabajador(request.user):
-        return redirect("mi_lista")
+    if es_de_piso(request.user):
+        return redirect(inicio_de(request.user))
     return None

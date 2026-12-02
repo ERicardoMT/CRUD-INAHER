@@ -747,6 +747,7 @@ class Entrega(models.Model):
         DHL = "DHL", "DHL"
         FEDEX = "FEDEX", "FedEx"
         PAQUETEXPRESS = "PAQUETEXPRESS", "Paquetexpress"
+        MERCADO_LIBRE = "MERCADO_LIBRE", "Mercado Libre"
         CASTORES = "CASTORES", "Castores"
         TRES_GUERRAS = "TRES_GUERRAS", "Tres Guerras"
         FLETE_PROPIO = "FLETE_PROPIO", "Flete propio"

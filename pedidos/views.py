@@ -617,6 +617,9 @@ def registrar_entrega(request, pk):
 
                 pedido.actualizar_por_entregas()
                 MovimientoPedido.registrar(pedido, MovimientoPedido.Accion.ENTREGA, entrega.registrada_por, entrega)
+                # La guía es una sola con Envíos: aparece sola en el envío abierto del pedido
+                from envios.servicios import guia_desde_la_ficha
+                guia_desde_la_ficha(entrega)
 
             pedido = Pedido.objects.prefetch_related("entregas").get(pk=pedido.pk)
             if pedido.estado == Pedido.Estado.ENTREGADO:

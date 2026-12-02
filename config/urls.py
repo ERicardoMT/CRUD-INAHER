@@ -19,6 +19,7 @@ urlpatterns = [
     path("archivo/", include("archivo.urls")),
     path("eficiencia/", include("eficiencia.urls")),
     path("por-operacion/", include("lista_trabajo.urls")),
+    path("vulcanizado/", include("vulcanizado.urls")),
 ]
 if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

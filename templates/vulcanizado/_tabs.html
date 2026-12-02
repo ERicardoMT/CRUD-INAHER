@@ -1,0 +1,6 @@
+<nav class="px-tabs" aria-label="Vulcanizado">
+    <a href="{% url 'vulcanizado:plan' %}" class="px-tab{% if tab == 'plan' %} es-activa{% endif %}">Plan del día</a>
+    <a href="{% url 'vulcanizado:bitacora' %}" class="px-tab{% if tab == 'bitacora' %} es-activa{% endif %}">Bitácora</a>
+    <a href="{% url 'vulcanizado:estadisticas' %}" class="px-tab{% if tab == 'estadisticas' %} es-activa{% endif %}">Estadísticas</a>
+    <a href="{% url 'vulcanizado:moldes' %}" class="px-tab{% if tab == 'moldes' %} es-activa{% endif %}">Moldes</a>
+</nav>

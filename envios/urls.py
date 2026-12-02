@@ -5,9 +5,10 @@ from . import views
 app_name = "envios"
 
 urlpatterns = [
-    path("", views.lista, name="lista"),
+    path("", views.hoy, name="hoy"),
     path("historial/", views.historial, name="historial"),
-    path("evidencia/<int:pk>/", views.evidencia, name="evidencia"),
-    path("pedido/<int:pk>/nuevo/", views.nuevo, name="nuevo"),
-    path("<int:pk>/", views.editar, name="editar"),
+    path("historial/<int:pk>/", views.ver_entrega, name="ver_entrega"),
+    path("pedido/<int:pk>/", views.elegir, name="elegir"),
+    path("pedido/<int:pk>/tipo/", views.tipo, name="tipo"),
+    path("envio/<int:pk>/", views.ficha, name="ficha"),
 ]

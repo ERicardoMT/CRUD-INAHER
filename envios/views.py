@@ -1,172 +1,214 @@
-"""Pantalla móvil para preparar envíos con permiso individual «Puede enviar»."""
+"""Módulo Envíos · pantallas 1 a 5 (la 6, permisos, está en Configuración › Usuarios)."""
+from datetime import timedelta
+
+from django import forms
 from django.contrib import messages
-from django.contrib.auth.decorators import login_required, permission_required
+from django.contrib.auth.decorators import permission_required
 from django.core.exceptions import ValidationError
-from django.db import IntegrityError, transaction
 from django.db.models import Q
-from django.http import FileResponse, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
-from django.views.decorators.http import require_http_methods
+from django.views.decorators.http import require_POST
 
-from pedidos.models import Pedido
+from core.acceso import ENVIAR, es_de_piso
+from core.roles import nombre_de
+from pedidos.models import Pedido, max_5mb, normalizar
 
-from .evidencias import guardar_evidencias, preparar_firma, preparar_fotos
-from .forms import EnvioForm
-from .models import Envio, EvidenciaEnvio, MovimientoEnvio
+from . import servicios
+from .models import Envio, FotoEnvio
 
-
-puede_enviar = permission_required("envios.puede_enviar", raise_exception=True)
-
-
-def _movimiento(envio, accion, usuario, detalle=""):
-    MovimientoEnvio.objects.create(
-        envio=envio, accion=accion, usuario=usuario, detalle=detalle[:255],
-    )
+puede_enviar = permission_required(ENVIAR, raise_exception=True)
 
 
-def _contexto(envio):
-    """La evidencia más reciente de cada tipo; los archivos anteriores no se pierden."""
-    ultimas = {}
-    if envio and envio.pk:
-        for evidencia in envio.evidencias.select_related("capturada_por").all():
-            ultimas.setdefault(evidencia.tipo, evidencia)
-    return {
-        "producto": ultimas.get(EvidenciaEnvio.Tipo.PRODUCTO),
-        "caja": ultimas.get(EvidenciaEnvio.Tipo.CAJA),
-        "firma": ultimas.get(EvidenciaEnvio.Tipo.FIRMA),
-    }
+class EnvioForm(forms.ModelForm):
+    class Meta:
+        model = Envio
+        fields = ["paqueteria", "paqueteria_otra", "guia", "cajas", "kg", "recoge", "nota"]
 
-
-@login_required
-@puede_enviar
-def lista(request):
-    destino = request.GET.get("tipo", Envio.Tipo.FORANEO)
-    if destino not in Envio.Tipo.values:
-        destino = Envio.Tipo.FORANEO
-    hoy = timezone.localdate()
-    activos = (
-        Envio.objects.exclude(estado__in=Envio.FINALES)
-        .filter(tipo=destino)
-        .select_related("pedido", "creado_por")
-        .order_by("fecha_programada", "pedido_numero", "pk")
-    )
-    ocupados = Envio.objects.exclude(estado__in=Envio.FINALES).values("pedido_id")
-    pedidos = (
-        Pedido.objects.activos()
-        .filter(Q(fecha_salida__lte=hoy) | Q(fecha_salida__isnull=True))
-        .exclude(pk__in=ocupados)
-        .select_related("cliente")
-        .order_by("fecha_salida", "numero")[:100]
-    )
-    return render(request, "envios/lista.html", {
-        "destino": destino, "hoy": hoy, "activos": activos, "pedidos": pedidos,
-        "cantidad_pendiente": activos.count(),
-    })
-
-
-@login_required
-@puede_enviar
-@require_http_methods(["GET", "POST"])
-def nuevo(request, pk):
-    pedido = get_object_or_404(Pedido.objects.activos(), pk=pk)
-    existente = Envio.objects.filter(pedido=pedido).exclude(estado__in=Envio.FINALES).first()
-    if existente:
-        return redirect("envios:editar", pk=existente.pk)
-
-    destino = request.GET.get("tipo", Envio.Tipo.FORANEO)
-    if destino not in Envio.Tipo.values:
-        destino = Envio.Tipo.FORANEO
-    form = EnvioForm(request.POST if request.method == "POST" else None, initial={
-        "tipo": destino, "fecha_programada": pedido.fecha_salida or timezone.localdate(),
-        "cantidad": pedido.cantidad_por_entregar or pedido.cantidad or 1,
-    })
-    if request.method == "POST" and form.is_valid():
-        envio = form.save(commit=False)
-        envio.pedido, envio.creado_por = pedido, request.user
-        envio.pedido_numero = pedido.numero
-        envio.cliente_nombre = pedido.cliente.nombre if pedido.cliente_id else ""
-        try:
-            with transaction.atomic():
-                envio.full_clean()
-                envio.save()
-                _movimiento(envio, "CREADO", request.user, "Registro de envío creado.")
-        except (ValidationError, IntegrityError):
-            # Los duplicados de un envío pendiente se comprueban en la BD.
-            messages.error(request, "No se pudo crear el envío. Comprueba que no exista otro pendiente.")
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for campo in self.fields.values():
+            campo.required = False
+        if self.instance.tipo == Envio.Tipo.LOCAL:
+            for nombre in ["paqueteria", "paqueteria_otra", "guia", "cajas", "kg"]:
+                del self.fields[nombre]
         else:
-            messages.success(request, "Envío creado. Completa los datos y adjunta las evidencias.")
-            return redirect("envios:editar", pk=envio.pk)
-    return render(request, "envios/editar.html", {
-        "form": form, "pedido": pedido, "envio": None, "evidencias": {},
-    })
+            del self.fields["recoge"]
+
+    def clean(self):
+        datos = super().clean()
+        if "paqueteria" in self.fields and datos.get("paqueteria") != Envio.Paqueteria.OTRA:
+            datos["paqueteria_otra"] = ""
+        return datos
 
 
-@login_required
+def _fotos(envio):
+    """Las casillas de foto de la ficha, en orden, con la foto si ya se tomó."""
+    tomadas = envio.fotos_por_tipo()
+    nombres = {
+        FotoEnvio.Tipo.PRODUCTO: ("bi-box-seam", "Producto dentro", "Foto del producto dentro de la caja abierta"),
+        FotoEnvio.Tipo.CAJA: ("bi-camera", "Caja cerrada", "Foto de la caja cerrada con guía" if envio.tipo == Envio.Tipo.FORANEO else "Foto de la caja cerrada"),
+        FotoEnvio.Tipo.COMPROBANTE: ("bi-person-vcard", "Comprobante", "Foto del comprobante de quien recoge"),
+    }
+    return [{"tipo": t, "icono": nombres[t][0], "corto": nombres[t][1], "largo": nombres[t][2],
+             "foto": tomadas.get(t)} for t in envio.fotos_requeridas]
+
+
+# ---------------------------------------------------------------- 1 · Por enviar hoy
+
 @puede_enviar
-@require_http_methods(["GET", "POST"])
-def editar(request, pk):
-    envio = get_object_or_404(
-        Envio.objects.select_related("pedido", "creado_por", "enviado_por"), pk=pk,
-    )
-    cerrado = envio.estado in Envio.FINALES
-    if request.method == "POST" and cerrado:
-        return HttpResponseForbidden("Un envío finalizado es de solo lectura.")
-
-    form = EnvioForm(request.POST if request.method == "POST" else None, instance=envio)
-    if request.method == "POST":
-        accion = request.POST.get("accion")
-        if accion not in ("guardar", "listo", "finalizar"):
-            messages.error(request, "Acción desconocida.")
-        elif form.is_valid():
-            try:
-                fotos = preparar_fotos(request.FILES)
-                firma = preparar_firma(request.POST.get("firma_data", ""))
-                with transaction.atomic():
-                    envio = form.save()
-                    guardar_evidencias(envio, request.user, fotos, firma)
-                    if accion == "listo":
-                        envio.marcar_listo()
-                        _movimiento(envio, "LISTO", request.user, "Empaque listo para salir.")
-                    elif accion == "finalizar":
-                        envio.marcar_finalizado(request.user)
-                        _movimiento(envio, "FINALIZADO", request.user, envio.get_estado_display())
-                    else:
-                        _movimiento(envio, "GUARDADO", request.user, "Información y evidencias actualizadas.")
-            except ValidationError as exc:
-                messages.error(request, "; ".join(exc.messages))
-            else:
-                messages.success(request, "Envío actualizado correctamente.")
-                return redirect("envios:editar", pk=envio.pk)
-
-    return render(request, "envios/editar.html", {
-        "form": form, "envio": envio, "pedido": envio.pedido,
-        "evidencias": _contexto(envio), "cerrado": cerrado,
-        "movimientos": envio.movimientos.select_related("usuario")[:12],
+def hoy(request):
+    pendientes = servicios.pendientes_de_hoy()
+    salieron = [servicios.fila_historial(e) for e in servicios.salieron_hoy()]
+    return render(request, "envios/hoy.html", {
+        "hoy": timezone.localdate(),
+        "cortes": servicios.horas_de_corte(),
+        "pendientes": pendientes,
+        "salieron": salieron,
+        "conteo": {
+            "por_salir": len(pendientes),
+            "salieron": len(salieron),
+            "sin_foto": sum(1 for f in pendientes if f["fotos_faltan"]) + sum(1 for f in salieron if not f["fotos"]),
+        },
     })
 
 
-@login_required
+# ---------------------------------------------------------------- 2 · ¿Foráneo o local?
+
+@puede_enviar
+def elegir(request, pk):
+    """Sin JavaScript (o desde un enlace): la misma pregunta en su propia pantalla."""
+    pedido = get_object_or_404(Pedido, pk=pk)
+    abierto = pedido.envios.filter(cerrado_en__isnull=True).first()
+    if abierto:
+        return redirect("envios:ficha", pk=abierto.pk)
+    return render(request, "envios/elegir.html", {"pedido": pedido})
+
+
+@require_POST
+@puede_enviar
+def tipo(request, pk):
+    pedido = get_object_or_404(Pedido, pk=pk)
+    nuevo = request.POST.get("tipo")
+    if nuevo not in Envio.Tipo.values:
+        messages.error(request, "Elige foráneo o local.")
+        return redirect("envios:hoy")
+    envio = pedido.envios.filter(cerrado_en__isnull=True).first()
+    if envio:
+        envio.tipo = nuevo
+        envio.save(update_fields=["tipo"])
+    else:
+        envio = Envio.objects.create(pedido=pedido, tipo=nuevo, creado_por=nombre_de(request.user))
+    return redirect("envios:ficha", pk=envio.pk)
+
+
+# ---------------------------------------------------------------- 3 y 4 · Ficha foráneo / local
+
+@puede_enviar
+def ficha(request, pk):
+    envio = get_object_or_404(Envio.objects.select_related("pedido__cliente", "entrega"), pk=pk)
+    pedido = Pedido.objects.prefetch_related(
+        "partidas", "items_designacion__operacion_madre", "items_designacion__quien", "items_designacion__designacion",
+    ).get(pk=envio.pedido_id)
+    if not envio.cerrado:
+        envio.traer_guia_del_pedido()
+    datos = None
+    if request.method == "POST":
+        datos = request.POST.copy()
+        datos["guia"] = (datos.get("guia") or "").replace(" ", "").upper()  # «PX 7741 0093» → «PX77410093»
+    form = EnvioForm(datos, instance=envio)
+    empaque = servicios.empaque_de(pedido)
+    quien = nombre_de(request.user)
+
+    if request.method == "POST" and not envio.cerrado:
+        error_foto = False
+        for t in envio.fotos_requeridas:
+            archivo = request.FILES.get(f"foto_{t}")
+            if archivo:
+                try:
+                    max_5mb(archivo)
+                    servicios.guardar_foto(envio, t, archivo, quien)
+                except (ValidationError, OSError, ValueError) as e:
+                    error_foto = True
+                    messages.error(request, f"No se pudo guardar la foto: {getattr(e, 'messages', [e])[0]}")
+        if form.is_valid():
+            form.save()
+            if request.POST.get("accion") == "enviar" and not error_foto:
+                envio.refresh_from_db()
+                faltan = envio.datos_faltan()
+                if empaque["bloquea"]:
+                    messages.error(request, "Primero se palomea la tarea de empaque en la designación.")
+                elif faltan or envio.fotos_faltan:
+                    partes = ([f"falta {', '.join(faltan)}"] if faltan else []) + (
+                        [f"faltan {len(envio.fotos_faltan)} foto(s)"] if envio.fotos_faltan else [])
+                    messages.error(request, "No se puede marcar: " + " y ".join(partes) + ".")
+                else:
+                    servicios.cerrar(envio, quien)
+                    hecho = "enviado" if envio.tipo == Envio.Tipo.FORANEO else "entregado"
+                    messages.success(request, f"Pedido {pedido.numero} {hecho}.")
+                    return redirect("envios:hoy")
+            return redirect("envios:ficha", pk=envio.pk)
+
+    faltan_fotos = len(envio.fotos_faltan)
+    faltan_datos = envio.datos_faltan()
+    paso = servicios.paso_de(envio, empaque)
+    orden = [p for p, _ in servicios.PASOS]
+    return render(request, "envios/ficha.html", {
+        "envio": envio,
+        "pedido": pedido,
+        "form": form,
+        "fotos": _fotos(envio),
+        "empaque": empaque,
+        "faltan_fotos": faltan_fotos,
+        "faltan_datos": faltan_datos,
+        "puede_cerrar": not faltan_fotos and not faltan_datos and not empaque["bloquea"],
+        "pasos": [{"clave": c, "nombre": ("Entregado" if c == servicios.ENVIADO and envio.tipo == Envio.Tipo.LOCAL else n),
+                   "hecho": orden.index(c) <= orden.index(paso), "actual": c == paso} for c, n in servicios.PASOS],
+        "paqueterias": Envio.Paqueteria.choices,
+        "resumen": " · ".join(f"{p.cantidad} · {p.descripcion}" for p in pedido.partidas.all()[:2]),
+    })
+
+
+# ---------------------------------------------------------------- 5 · Historial
+
 @puede_enviar
 def historial(request):
-    buscar = request.GET.get("q", "").strip()[:80]
-    registros = Envio.objects.filter(estado__in=Envio.FINALES).select_related("enviado_por")
-    if buscar:
-        registros = registros.filter(
-            Q(pedido_numero__icontains=buscar) |
-            Q(cliente_nombre__icontains=buscar) |
-            Q(guia__icontains=buscar)
+    q = (request.GET.get("q") or "").strip()
+    entregas = servicios.historial()
+    if q:
+        clave = normalizar(q)
+        entregas = entregas.filter(
+            Q(pedido__numero__icontains=q) | Q(pedido__cliente__nombre__icontains=q)
+            | Q(guia__icontains=clave.upper()) | Q(pedido__busqueda__icontains=clave)
         )
+    filas = [servicios.fila_historial(e) for e in entregas[:80]]
+
+    hoy = timezone.localdate()
+    inicio = hoy - timedelta(days=hoy.weekday())
+    semana = [servicios.fila_historial(e) for e in servicios.historial().filter(fecha__gte=inicio)]
     return render(request, "envios/historial.html", {
-        "envios": registros.order_by("-enviado_en", "-pk")[:200], "buscar": buscar,
+        "q": q,
+        "filas": filas,
+        "hoy": hoy,
+        "ayer": hoy - timedelta(days=1),
+        "semana": {
+            "foraneos": sum(1 for f in semana if not f["local"]),
+            "locales": sum(1 for f in semana if f["local"]),
+            "sin_foto": sum(1 for f in semana if not f["fotos"]),
+        },
     })
 
 
-@login_required
 @puede_enviar
-def evidencia(request, pk):
-    """Acceso autenticado a fotografías y firmas; nunca se enlaza el MEDIA_URL."""
-    archivo = get_object_or_404(EvidenciaEnvio, pk=pk)
-    nombre = archivo.archivo.name.lower()
-    tipo = "image/png" if nombre.endswith(".png") else "image/jpeg"
-    return FileResponse(archivo.archivo.open("rb"), content_type=tipo)
+def ver_entrega(request, pk):
+    """Del historial: el envío con sus fotos (o la ficha del pedido si se registró allá)."""
+    envio = Envio.objects.filter(entrega_id=pk).first()
+    if envio:
+        return redirect("envios:ficha", pk=envio.pk)
+    from pedidos.models import Entrega
+
+    entrega = get_object_or_404(Entrega, pk=pk)
+    if es_de_piso(request.user):
+        messages.info(request, f"El envío del pedido {entrega.pedido.numero} se registró en la ficha del pedido, sin fotos.")
+        return redirect("envios:historial")
+    return redirect("pedidos:detalle", pk=entrega.pedido_id)

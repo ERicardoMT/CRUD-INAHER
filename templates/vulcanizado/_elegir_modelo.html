@@ -1,0 +1,20 @@
+<section class="px-card">
+    <h2 class="px-card-titulo">Modelo {{ letra }}</h2>
+    <div class="px-combo" data-combo>
+        <div class="d-flex gap-2">
+            <input type="text" class="px-input" value="{{ m.modelo|default:'' }}" placeholder="Escribe el modelo…" autocomplete="off" aria-label="Modelo {{ letra }}">
+            <button type="button" class="px-btn" style="width:46px;padding:0" data-combo-abrir aria-label="Ver todos los modelos"><i class="bi bi-chevron-down"></i></button>
+        </div>
+        <input type="hidden" name="{{ campo }}" value="{{ m.pk|default:'' }}">
+        <div class="px-combo-lista" hidden></div>
+    </div>
+    {% if m %}
+    <details style="margin-top:8px">
+        <summary class="px-fila" style="list-style:none;cursor:pointer">
+            <span class="px-mini">{{ m.resumen }}</span>
+            <span class="px-btn es-borde es-chico" style="width:auto">Más info</span>
+        </summary>
+        {% include "vulcanizado/_mas_info.html" with con_piezas=True privadas=True %}
+    </details>
+    {% endif %}
+</section>

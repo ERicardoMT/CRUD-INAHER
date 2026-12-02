@@ -1,0 +1,123 @@
+{% extends "piso/base.html" %}
+{% block title %}Vulcanizado | INAHER{% endblock %}
+{% block clase_app %}{% if plan and not plan.enviado and not revisando %} con-pie{% endif %}{% endblock %}
+
+{% block encabezado %}
+<header class="px-head">
+    <div class="px-head-top">
+        <div>
+            <div class="px-eyebrow">Vulcanizado · {{ user.get_short_name|default:user.get_username }}</div>
+            {% if plan %}
+            <div class="d-flex align-items-center flex-wrap gap-2" style="margin-top:4px">
+                <span style="color:#C9D6EA;font-size:13px">{% if atrasado %}Te faltó enviar el {{ plan.fecha|date:"D j"|lower }}{% else %}Hoy vulcanizas{% endif %}</span>
+                {% for l in lineas %}<span class="px-pill {% if forloop.first %}es-blanca{% else %}es-teal{% endif %}">{{ l.molde.modelo }}</span>{% endfor %}
+            </div>
+            {% else %}<h1>Vulcanizado</h1>{% endif %}
+        </div>
+        <div class="px-head-der"><span>{% if plan %}{{ plan.fecha|date:"D j M"|lower }}{% else %}{{ hoy|date:"D j M"|lower }}{% endif %}</span>{% include "piso/_salidas.html" %}</div>
+    </div>
+    {% if revisando %}<div class="px-aviso es-ambar" style="margin-top:10px">Vista de revisión: así lo ve quien vulcaniza (sin objetivo). No se puede capturar desde aquí.</div>{% endif %}
+</header>
+{% endblock %}
+
+{% block cuerpo %}
+{% if not plan %}
+<div class="px-cuerpo"><div class="px-card px-vacio"><i class="bi bi-hourglass-split"></i>Todavía no te mandan los modelos de hoy.</div></div>
+{% elif plan.enviado %}
+<div class="px-cuerpo">
+    <div class="px-aviso es-verde"><i class="bi bi-check-circle"></i> Reporte del {{ plan.fecha|date:"D j M"|lower }} enviado a las {{ plan.enviado_en|time:"H:i" }}{% if plan.tarde %} (tarde){% endif %}. Si hay que corregir algo, avisa al administrador.</div>
+    {% for l in lineas %}
+    <section class="px-card">
+        <div class="px-fila"><strong class="px-num">{{ l.molde.modelo }}</strong><span class="px-mini">Merma {{ l.merma_pct }} %</span></div>
+        <div class="px-numeros" style="grid-template-columns:repeat(3,1fr)">
+            <div><b>{{ l.tandadas }}</b><small>tandadas</small></div>
+            <div><b>{{ l.buenas }}</b><small>buenas</small></div>
+            <div><b>{{ l.merma }}</b><small>merma</small></div>
+        </div>
+    </section>
+    {% endfor %}
+</div>
+{% else %}
+<form method="post" enctype="multipart/form-data" class="px-cuerpo" novalidate>
+    {% csrf_token %}
+    <input type="hidden" name="accion" value="guardar">
+    {% if atrasado %}<div class="px-aviso es-rojo"><i class="bi bi-exclamation-triangle"></i> El {{ plan.fecha|date:"l j"|lower }} quedó sin reporte. Envíalo para poder capturar hoy.</div>{% endif %}
+
+    {% for l in lineas %}
+    <section class="px-card">
+        <div class="px-fila"><strong class="px-num" style="font-size:16px">{{ l.molde.modelo }}</strong><span class="px-mini" data-merma-de="{{ l.pk }}">Merma {{ l.merma_pct }} %</span></div>
+        <details style="margin-top:8px">
+            <summary class="px-btn es-borde es-chico" style="list-style:none">Más info del molde</summary>
+            {% include "vulcanizado/_mas_info.html" with m=l.molde con_piezas=False %}
+        </details>
+
+        <div class="px-stepper" style="margin-top:10px">
+            <div><label for="t{{ l.pk }}">Tandadas</label>
+                <div class="px-step"><button type="button" data-paso="-1" aria-label="Una tandada menos">−</button><input id="t{{ l.pk }}" type="number" name="tandadas_{{ l.pk }}" value="{{ l.tandadas }}" min="0" inputmode="numeric"{% if revisando %} disabled{% endif %}><button type="button" class="es-mas" data-paso="1" aria-label="Una tandada más">+</button></div></div>
+            <div><label for="b{{ l.pk }}">Buenas</label>
+                <div class="px-step"><button type="button" data-paso="-1" aria-label="Una buena menos">−</button><input id="b{{ l.pk }}" type="number" name="buenas_{{ l.pk }}" value="{{ l.buenas }}" min="0" inputmode="numeric" data-buenas="{{ l.pk }}"{% if revisando %} disabled{% endif %}><button type="button" class="es-mas" data-paso="1" aria-label="Una buena más">+</button></div></div>
+            <div><label for="m{{ l.pk }}">Merma</label>
+                <div class="px-step"><button type="button" data-paso="-1" aria-label="Una merma menos">−</button><input id="m{{ l.pk }}" type="number" name="merma_{{ l.pk }}" value="{{ l.merma }}" min="0" inputmode="numeric" data-merma="{{ l.pk }}"{% if revisando %} disabled{% endif %}><button type="button" class="es-mas" data-paso="1" aria-label="Una merma más">+</button></div></div>
+        </div>
+
+        <div class="px-fotos" style="margin-top:10px">
+            <label class="px-foto{% if l.foto_moldes %} es-lista{% endif %}" style="min-height:52px;flex-direction:row">
+                <i class="bi bi-camera" style="font-size:16px"></i><span>{% if l.foto_moldes %}Moldes: lista · {{ l.foto_moldes_en|time:"H:i" }}{% else %}Foto de los moldes{% endif %}</span>
+                {% if not revisando %}<input type="file" name="foto_moldes_{{ l.pk }}" accept="image/*" capture="environment" data-auto-subir aria-label="Foto de los moldes de {{ l.molde.modelo }}">{% endif %}
+            </label>
+            <label class="px-foto{% if l.foto_pieza %} es-lista{% endif %}" style="min-height:52px;flex-direction:row">
+                <i class="bi bi-camera" style="font-size:16px"></i><span>{% if l.foto_pieza %}Pieza final: lista · {{ l.foto_pieza_en|time:"H:i" }}{% else %}Foto de la pieza final{% endif %}</span>
+                {% if not revisando %}<input type="file" name="foto_pieza_{{ l.pk }}" accept="image/*" capture="environment" data-auto-subir aria-label="Foto de la pieza final de {{ l.molde.modelo }}">{% endif %}
+            </label>
+        </div>
+
+        <div style="margin-top:10px">
+            <div class="px-label fw-bold">Observación del molde</div>
+            <div class="px-chips">
+                {% for valor, nombre in observaciones %}
+                <label class="px-chipo"><input type="radio" name="obs_{{ l.pk }}" value="{{ valor }}"{% if l.observacion == valor %} checked{% endif %}{% if revisando %} disabled{% endif %}><span>{{ nombre }}</span></label>
+                {% endfor %}
+                <label class="px-chipo es-navy"><input type="radio" name="obs_{{ l.pk }}" value=""{% if not l.observacion %} checked{% endif %}{% if revisando %} disabled{% endif %}><span>Sin observación</span></label>
+            </div>
+            <input type="text" name="obs_texto_{{ l.pk }}" class="px-input" style="margin-top:6px" maxlength="120" placeholder="¿Qué le pasa al molde?" value="{{ l.observacion_texto }}" data-mostrar-si="obs_{{ l.pk }}=OTRO"{% if revisando %} disabled{% endif %}>
+        </div>
+    </section>
+    {% endfor %}
+
+    <section class="px-card">
+        <div class="px-label fw-bold">¿Pasó algo hoy? (opcional)</div>
+        <div class="px-chips">
+            {% for valor, nombre in pasos %}
+            <label class="px-chipo es-navy"><input type="checkbox" name="paso_algo" value="{{ valor }}"{% if valor in pasos_marcados %} checked{% endif %}{% if revisando %} disabled{% endif %}><span>{{ nombre }}</span></label>
+            {% endfor %}
+        </div>
+        <input type="text" name="nota" class="px-input" style="margin-top:8px" maxlength="200" placeholder="Nota (opcional)" value="{{ plan.nota }}"{% if revisando %} disabled{% endif %}>
+    </section>
+
+    {% if not revisando %}
+    <div class="px-pie"><div class="px-pie-int">
+        <button type="submit" name="accion" value="enviar" class="px-btn{% if not faltan_fotos %} es-teal{% endif %}"{% if faltan_fotos %} aria-disabled="true"{% endif %}>
+            <i class="bi bi-send"></i> Enviar reporte
+        </button>
+        <small>{% if faltan_fotos %}Falta{{ faltan_fotos|pluralize:"n" }} {{ faltan_fotos }} foto{{ faltan_fotos|pluralize }} para poder enviar.{% else %}Todo listo para enviar.{% endif %}
+            <button type="submit" class="px-link d-inline" style="width:auto">Guardar sin enviar</button></small>
+    </div></div>
+    {% endif %}
+</form>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+{{ block.super }}
+<script>
+    // Merma % en vivo: merma ÷ (buenas + merma)
+    document.addEventListener("input", function (e) {
+        const id = e.target.dataset.buenas || e.target.dataset.merma;
+        if (!id) return;
+        const b = parseInt(document.querySelector('[data-buenas="' + id + '"]').value, 10) || 0;
+        const m = parseInt(document.querySelector('[data-merma="' + id + '"]').value, 10) || 0;
+        const pct = b + m ? Math.round(m * 1000 / (b + m)) / 10 : 0;
+        document.querySelector('[data-merma-de="' + id + '"]').textContent = "Merma " + pct + " %";
+    });
+</script>
+{% endblock %}

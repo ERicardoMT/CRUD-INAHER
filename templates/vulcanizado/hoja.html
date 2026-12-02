@@ -1,0 +1,50 @@
+{% load static %}<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hoja de vulcanizado {{ lunes|date:"d/m" }} al {{ sabado|date:"d/m/Y" }} | INAHER</title>
+<style>
+    body { margin: 24px; color: #1F2D3D; font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; background: #FFFFFF; }
+    h1 { margin: 0; color: #203D6B; font-size: 20px; }
+    p { margin: 4px 0 14px; color: #555; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 8px 6px; border: 1px solid #9AA9BC; text-align: center; }
+    th { background: #203D6B; color: #FFFFFF; font-size: 12px; }
+    td.izq { text-align: left; }
+    td.vacio { min-width: 60px; }
+    .firma { min-width: 120px; }
+    .acciones { margin-bottom: 14px; }
+    button { padding: 8px 16px; border: 0; border-radius: 8px; background: #203D6B; color: #FFF; font-weight: 700; cursor: pointer; }
+    @media print { .acciones { display: none; } body { margin: 10mm; } }
+</style>
+</head>
+<body>
+<div class="acciones"><button type="button" onclick="window.print()">Imprimir</button></div>
+<h1>INAHER · Vulcanizado · hoja de la semana</h1>
+<p>Del {{ lunes|date:"l j \d\e F" }} al {{ sabado|date:"l j \d\e F \d\e Y" }}. Se anotan a mano los mismos números que en la app y se firma cada día.</p>
+<table>
+    <thead>
+        <tr><th>Día</th><th>Modelo</th><th>Pz por tandada</th><th>Tandadas plan</th><th>Objetivo</th><th>Tandadas</th><th>Buenas</th><th>Merma</th><th class="firma">Firma</th></tr>
+    </thead>
+    <tbody>
+        {% for d in dias %}
+        {% if d.plan and d.plan.lineas_ordenadas %}
+        {% for l in d.plan.lineas_ordenadas %}
+        <tr>
+            {% if forloop.first %}<td class="izq" rowspan="{{ d.plan.lineas_ordenadas|length }}"><strong>{{ d.fecha|date:"D j"|capfirst }}</strong></td>{% endif %}
+            <td class="izq">{{ l.molde.modelo }}</td>
+            <td>{{ l.molde.piezas_tandada|default_if_none:"—" }}</td>
+            <td>{{ l.tandadas_plan|default_if_none:"—" }}</td>
+            <td><strong>{{ l.objetivo|default_if_none:"—" }}</strong></td>
+            <td class="vacio"></td><td class="vacio"></td><td class="vacio"></td>
+            {% if forloop.first %}<td class="firma" rowspan="{{ d.plan.lineas_ordenadas|length }}"></td>{% endif %}
+        </tr>
+        {% endfor %}
+        {% else %}
+        <tr><td class="izq"><strong>{{ d.fecha|date:"D j"|capfirst }}</strong></td><td class="izq" colspan="4" style="color:#888">Sin plan</td><td class="vacio"></td><td class="vacio"></td><td class="vacio"></td><td class="firma"></td></tr>
+        {% endif %}
+        {% endfor %}
+    </tbody>
+</table>
+</body>
+</html>

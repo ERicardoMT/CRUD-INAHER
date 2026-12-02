@@ -9,9 +9,14 @@
         <h1>Usuarios</h1>
         <p class="text-muted mb-0">Quién entra al sistema y qué puede hacer. Dar de baja no borra a la persona: solo le quita el acceso.</p>
     </div>
-    <a href="{% url 'core:usuario_nuevo' %}" class="btn-inaher">
-        <i class="bi bi-person-plus"></i> Alta de usuario
-    </a>
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{% url 'core:permisos_piso' %}" class="btn-outline-inaher">
+            <i class="bi bi-truck"></i> ¿Quién puede enviar?
+        </a>
+        <a href="{% url 'core:usuario_nuevo' %}" class="btn-inaher">
+            <i class="bi bi-person-plus"></i> Alta de usuario
+        </a>
+    </div>
 </div>
 
 <section class="stats-grid stats-grid-4 mb-4">

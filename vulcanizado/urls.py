@@ -1,0 +1,19 @@
+from django.urls import path
+
+from . import views
+
+app_name = "vulcanizado"
+
+urlpatterns = [
+    path("", views.plan, name="plan"),
+    path("captura/", views.captura, name="captura"),
+    path("reporte/<str:fecha>/", views.reporte, name="reporte"),
+    path("bitacora/", views.bitacora, name="bitacora"),
+    path("bitacora/hoja/", views.hoja, name="hoja"),
+    path("bitacora/firmar/", views.firmar, name="firmar"),
+    path("estadisticas/", views.estadisticas, name="estadisticas"),
+    path("moldes/", views.moldes, name="moldes"),
+    path("moldes/nuevo/", views.molde, name="molde_nuevo"),
+    path("moldes/importar/", views.importar, name="importar"),
+    path("moldes/<int:pk>/", views.molde, name="molde"),
+]

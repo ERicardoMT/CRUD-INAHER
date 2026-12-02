@@ -1,0 +1,73 @@
+{% extends "piso/base.html" %}
+{% block title %}Plan del día · Vulcanizado | INAHER{% endblock %}
+
+{% block encabezado %}
+<header class="px-head">
+    <div class="px-head-top">
+        <div>
+            <div class="px-eyebrow">INAHER · Vulcanizado</div>
+            <h1>Plan del día</h1>
+        </div>
+        <div class="px-head-der">{% include "piso/_salidas.html" %}</div>
+    </div>
+    <div class="px-head-sub">Tú eliges los 2 modelos. El pronóstico es tuyo: quien vulcaniza no lo ve.</div>
+    <div class="px-pills">
+        <a href="?fecha={{ dia_anterior|date:'Y-m-d' }}" class="px-pill" aria-label="Día anterior"><i class="bi bi-chevron-left"></i></a>
+        <span class="px-pill es-blanca">{% if fecha == hoy %}Hoy · {% endif %}{{ fecha|date:"D j M"|lower }}</span>
+        <a href="?fecha={{ dia_siguiente|date:'Y-m-d' }}" class="px-pill" aria-label="Día siguiente"><i class="bi bi-chevron-right"></i></a>
+        {% if plan.mandado %}<span class="px-pill es-verde"><i class="bi bi-send-check"></i> Mandado {{ plan.mandado_en|time:"H:i" }}</span>{% endif %}
+    </div>
+    {% include "vulcanizado/_tabs.html" %}
+</header>
+{% endblock %}
+
+{% block cuerpo %}
+<form method="post" class="px-cuerpo" id="formPlan">
+    {% csrf_token %}
+    <input type="hidden" name="fecha" value="{{ fecha|date:'Y-m-d' }}">
+
+    {% include "vulcanizado/_elegir_modelo.html" with letra="A" campo="molde_a" m=a orden=1 %}
+    {% include "vulcanizado/_elegir_modelo.html" with letra="B" campo="molde_b" m=b orden=2 %}
+
+    {% if a and b %}
+    {% if calculo.tandadas is not None %}
+    <section class="px-calculo">
+        <h2 class="px-card-titulo">Una prensa: el más lento arrastra al otro</h2>
+        <div>Ciclo del par: <b>{{ calculo.ciclo|floatformat:"-1" }} min</b> ({{ a.modelo }} {{ a.tiempo_entero }} + {{ b.modelo }} {{ b.tiempo_entero }})</div>
+        <div>{{ minutos }} min de prensa ÷ {{ calculo.ciclo|floatformat:"-1" }} = <b>{{ calculo.tandadas }} tandadas de cada uno</b></div>
+        <div class="px-ambar fw-bold">Manda: {{ calculo.manda.modelo }} (es el que más tarda)</div>
+    </section>
+    {% endif %}
+    <section class="px-objetivos">
+        <div class="px-objetivo">
+            <span>{{ a.modelo }}</span>
+            {% if manual.1 %}
+            <label class="d-block" style="font-size:11.5px">Objetivo a mano (pz)</label>
+            <input type="number" name="objetivo_1" min="0" inputmode="numeric" value="{{ objetivos.1|default_if_none:'' }}" aria-label="Objetivo de {{ a.modelo }}">
+            {% else %}
+            <strong>{{ objetivos.1 }} <small>pz</small></strong>
+            <small>{{ calculo.tandadas }} tandadas × {{ a.piezas_tandada }} pz</small>
+            {% endif %}
+        </div>
+        <div class="px-objetivo es-teal">
+            <span>{{ b.modelo }}</span>
+            {% if manual.2 %}
+            <label class="d-block" style="font-size:11.5px">Objetivo a mano (pz)</label>
+            <input type="number" name="objetivo_2" min="0" inputmode="numeric" value="{{ objetivos.2|default_if_none:'' }}" aria-label="Objetivo de {{ b.modelo }}">
+            {% else %}
+            <strong>{{ objetivos.2 }} <small>pz</small></strong>
+            <small>{{ calculo.tandadas }} tandadas × {{ b.piezas_tandada }} pz</small>
+            {% endif %}
+        </div>
+    </section>
+    <p class="px-ayuda text-center">Si un molde no tiene su tiempo de vulcanizado (o sus piezas por tandada), aquí escribes el pronóstico a mano.</p>
+    {% endif %}
+
+    <button type="submit" name="accion" value="mandar" class="px-btn es-teal"{% if not a or not b %} disabled{% endif %}>
+        {% if plan.mandado %}Volver a mandar los 2 modelos{% else %}Mandar los 2 modelos a quien vulcaniza{% endif %}
+    </button>
+    {% if plan.mandado %}<a href="{% url 'vulcanizado:captura' %}?revisar=1&fecha={{ fecha|date:'Y-m-d' }}" class="px-link">Ver lo que ve quien vulcaniza (solo los modelos)</a>{% endif %}
+    <button type="submit" name="accion" value="elegir" class="d-none">Calcular</button>
+</form>
+{{ moldes_json|json_script:"moldesJson" }}
+{% endblock %}

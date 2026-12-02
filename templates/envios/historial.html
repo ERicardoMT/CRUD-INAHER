@@ -1,23 +1,42 @@
-{% extends "base.html" %}
-{% load static %}
+{% extends "piso/base.html" %}
 {% block title %}Historial de envíos | INAHER{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'envios/css/envios.css' %}">{% endblock %}
-{% block content %}
-<div class="page-heading"><div><div class="eyebrow">LOGÍSTICA · HISTORIAL</div><h1>Historial de Envíos</h1><p class="text-muted mb-0">Evidencia conservada de los productos que salieron.</p></div><a class="btn-outline-inaher" href="{% url 'envios:lista' %}">Por enviar hoy</a></div>
-<section class="content-card p-3 p-lg-4">
-    <form method="get" class="d-flex gap-2 mb-3" role="search">
-        <input class="form-control" type="search" name="q" maxlength="80" placeholder="Buscar pedido, cliente o guía" aria-label="Buscar envíos" value="{{ buscar }}">
-        <button class="btn-inaher" type="submit">Buscar</button>
-    </form>
-    <div class="envios-lista">
-        {% for envio in envios %}
-        <a class="envios-tarjeta" href="{% url 'envios:editar' envio.pk %}">
-            <span class="envios-tarjeta-principal"><strong>#{{ envio.pedido_numero }}</strong><small>{{ envio.cliente_nombre|default:"Sin cliente" }} · {{ envio.guia|default:"Sin guía" }}</small></span>
-            <span class="envios-chip">{{ envio.get_tipo_display }}</span>
-            <span class="envios-tarjeta-estado">{{ envio.get_estado_display }} · {{ envio.enviado_en|date:"d/m/Y H:i" }}</span>
-            <i class="bi bi-chevron-right" aria-hidden="true"></i>
-        </a>
-        {% empty %}<p class="envios-vacio">No se encontraron envíos.</p>{% endfor %}
+
+{% block encabezado %}
+<header class="px-head">
+    <div class="px-head-top">
+        <a href="{% url 'envios:hoy' %}" class="px-volver"><i class="bi bi-chevron-left"></i> Por enviar hoy</a>
+        <div class="px-head-der">{% include "piso/_salidas.html" %}</div>
     </div>
-</section>
+    <h1>Historial de envíos</h1>
+    <form method="get" class="px-buscar" role="search">
+        <i class="bi bi-search"></i>
+        <input type="search" name="q" value="{{ q }}" placeholder="Pedido, cliente o guía" aria-label="Buscar por pedido, cliente o guía">
+    </form>
+</header>
+{% endblock %}
+
+{% block cuerpo %}
+<div class="px-cuerpo">
+    <section class="px-card">
+        <h2 class="px-card-titulo">Esta semana</h2>
+        <div class="px-kpis" style="gap:0">
+            <div><strong class="px-num" style="font-size:20px">{{ semana.foraneos }}</strong><div class="px-mini">foráneos</div></div>
+            <div><strong class="px-num" style="font-size:20px">{{ semana.locales }}</strong><div class="px-mini">locales</div></div>
+            <div><strong class="px-num {% if semana.sin_foto %}px-rojo{% endif %}" style="font-size:20px">{{ semana.sin_foto }}</strong><div class="px-mini{% if semana.sin_foto %} px-rojo{% endif %}">sin foto</div></div>
+        </div>
+    </section>
+
+    {% for f in filas %}
+    <a class="px-card px-renglon" href="{% url 'envios:ver_entrega' f.entrega.pk %}">
+        <span class="px-cuadro{% if not f.fotos %} es-rojo{% endif %}"><i class="bi bi-camera"></i></span>
+        <span class="px-crece">
+            <span class="d-block"><span class="px-num">#{{ f.entrega.pedido.numero }}</span> · {{ f.entrega.pedido.cliente.nombre|default:"Sin cliente" }}</span>
+            <span class="px-mini d-block">{{ f.detalle|default:"Sin datos" }} · {% if f.fotos %}{{ f.fotos }} foto{{ f.fotos|pluralize }}{% else %}<span class="px-rojo fw-bold">sin foto</span>{% endif %}</span>
+        </span>
+        <span class="px-mini text-nowrap">{% if f.entrega.registrada_en|date:"Y-m-d" == hoy|date:"Y-m-d" %}hoy {{ f.entrega.registrada_en|time:"H:i" }}{% else %}{{ f.entrega.fecha|date:"D j"|lower }}{% endif %}</span>
+    </a>
+    {% empty %}
+    <div class="px-card px-vacio"><i class="bi bi-inbox"></i>{% if q %}No hay envíos con «{{ q }}».{% else %}Todavía no hay envíos.{% endif %}</div>
+    {% endfor %}
+</div>
 {% endblock %}

@@ -1,0 +1,11 @@
+{# Botones arriba a la derecha: regresar al panel (oficina) o saltar a otra pantalla de piso, y salir #}
+{% if es_de_piso %}
+    {% if "mi_lista" in pantallas_piso and request.resolver_match.url_name != "mi_lista" %}<a href="{% url 'mi_lista' %}" class="px-icono-btn" title="Mi lista de hoy" aria-label="Mi lista de hoy"><i class="bi bi-list-check"></i></a>{% endif %}
+    {% if "envios:hoy" in pantallas_piso and request.resolver_match.app_name != "envios" %}<a href="{% url 'envios:hoy' %}" class="px-icono-btn" title="Envíos" aria-label="Envíos"><i class="bi bi-truck"></i></a>{% endif %}
+    {% if "vulcanizado:captura" in pantallas_piso and request.resolver_match.app_name != "vulcanizado" %}<a href="{% url 'vulcanizado:captura' %}" class="px-icono-btn" title="Vulcanizado" aria-label="Vulcanizado"><i class="bi bi-fire"></i></a>{% endif %}
+    <form method="post" action="{% url 'core:salir' %}" class="d-inline" onsubmit="return confirm('¿Salir?');">
+        {% csrf_token %}<button type="submit" class="px-icono-btn" title="Salir" aria-label="Salir"><i class="bi bi-box-arrow-right"></i></button>
+    </form>
+{% else %}
+    <a href="{% url 'core:inicio' %}" class="px-icono-btn" title="Regresar al panel" aria-label="Regresar al panel"><i class="bi bi-grid-1x2"></i></a>
+{% endif %}

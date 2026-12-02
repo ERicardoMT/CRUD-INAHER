@@ -505,3 +505,19 @@ body {
     .ml-grupo.is-resaltado .ml-tarea,
     .ml-grupo.is-resaltado .ml-franja { animation: none; outline: 3px solid var(--ml-navy); }
 }
+
+/* Saltar a Envíos / Vulcanizado (quien tiene esos permisos) */
+.ml-ir-a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border: 1px solid rgba(255, 255, 255, 0.45);
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.08);
+    color: #FFFFFF;
+    font-size: 18px;
+    text-decoration: none;
+}
+.ml-ir-a:hover { background: rgba(255, 255, 255, 0.2); color: #FFFFFF; }

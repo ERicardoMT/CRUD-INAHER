@@ -1,0 +1,71 @@
+{% extends "piso/base.html" %}
+{% block title %}Bitácora · Vulcanizado | INAHER{% endblock %}
+{% block clase_app %} con-pie{% endblock %}
+
+{% block encabezado %}
+<header class="px-head">
+    <div class="px-head-top">
+        <div>
+            <div class="px-eyebrow">Vulcanizado · {{ user.get_short_name|default:user.get_username }}</div>
+            <h1>Bitácora</h1>
+        </div>
+        <div class="px-head-der">{% include "piso/_salidas.html" %}</div>
+    </div>
+    <div class="px-pills">
+        <a href="?semana={{ anterior|date:'Y-m-d' }}&filtro={{ filtro }}" class="px-pill" aria-label="Semana anterior"><i class="bi bi-chevron-left"></i></a>
+        <span class="px-pill es-blanca">Semana del {{ lunes|date:"j" }} al {{ sabado|date:"j \d\e F" }}</span>
+        {% if not es_esta_semana %}<a href="?semana={{ siguiente|date:'Y-m-d' }}&filtro={{ filtro }}" class="px-pill" aria-label="Semana siguiente"><i class="bi bi-chevron-right"></i></a>{% endif %}
+    </div>
+    {% include "vulcanizado/_tabs.html" %}
+</header>
+{% endblock %}
+
+{% block cuerpo %}
+{% if sin_reporte %}
+<div class="px-aviso es-rojo" style="border-radius:0;padding:10px 16px"><i class="bi bi-exclamation-triangle"></i>
+    {{ sin_reporte|length }} día{{ sin_reporte|length|pluralize }} sin reporte ({% for p in sin_reporte %}{{ p.fecha|date:"D j"|lower }}{% if not forloop.last %}, {% endif %}{% endfor %}). Quien vulcaniza no puede capturar hoy hasta enviarlo.
+</div>
+{% endif %}
+<div class="px-cuerpo">
+    <nav class="px-filtros" aria-label="Filtrar">
+        <a href="?semana={{ lunes|date:'Y-m-d' }}" class="px-filtro{% if filtro == 'todos' %} es-activo{% endif %}">Todos</a>
+        <a href="?semana={{ lunes|date:'Y-m-d' }}&filtro=sin_reporte" class="px-filtro{% if filtro == 'sin_reporte' %} es-activo{% endif %}">Sin reporte</a>
+        <a href="?semana={{ lunes|date:'Y-m-d' }}&filtro=bajo" class="px-filtro{% if filtro == 'bajo' %} es-activo{% endif %}">Bajo pronóstico</a>
+    </nav>
+
+    {% for p in planes %}
+    <section class="px-card">
+        <div class="px-fila">
+            <strong>{{ p.fecha|date:"D j M"|capfirst }}</strong>
+            {% if p.estado == "enviado" %}<span class="px-badge es-verde">Enviado {{ p.enviado_en|time:"H:i" }}</span>
+            {% elif p.estado == "tarde" %}<span class="px-badge es-ambar">Enviado tarde · {{ p.enviado_en|date:"D"|lower }} {{ p.enviado_en|time:"G:i" }}</span>
+            {% elif p.estado == "sin_reporte" %}<span class="px-badge es-rojo">Sin reporte</span>
+            {% elif p.estado == "pendiente" %}<span class="px-badge">Esperando reporte</span>
+            {% else %}<span class="px-badge">Sin mandar</span>{% endif %}
+        </div>
+        {% for l in p.lineas_ordenadas %}
+        <div class="px-sub" style="margin-top:4px">{{ l.molde.modelo }} · pronóstico {{ l.objetivo|default_if_none:"—" }}{% if p.enviado %} · buenas {{ l.buenas }} · merma {{ l.merma }}{% endif %}</div>
+        {% endfor %}
+        <div class="px-fila" style="margin-top:6px">
+            <span class="px-mini">{% if p.pasos_algo or p.nota %}Nota: {{ p.pasos_algo|join:", "|lower }}{% if p.nota %}{% if p.pasos_algo %} · {% endif %}{{ p.nota }}{% endif %}{% elif p.enviado %}Sin nota{% endif %}{% if p.hoja_firmada_en %} · <i class="bi bi-pen"></i> hoja firmada{% endif %}</span>
+            {% if p.cumplio is not None %}<span class="fw-bold {% if p.cumplio >= bajo %}px-verde{% else %}px-rojo{% endif %}">Cumplió {{ p.cumplio }} %</span>{% endif %}
+        </div>
+        <a href="{% if p.mandado %}{% url 'vulcanizado:reporte' p.fecha|date:'Y-m-d' %}{% else %}{% url 'vulcanizado:plan' %}?fecha={{ p.fecha|date:'Y-m-d' }}{% endif %}" class="px-link" style="text-align:left">{% if p.enviado %}Ver reporte con fotos{% elif p.mandado %}Ver el día{% else %}Terminar el plan{% endif %}</a>
+    </section>
+    {% empty %}
+    <div class="px-card px-vacio"><i class="bi bi-journal"></i>{% if filtro == "todos" %}No hay días planeados en esta semana.{% else %}Nada con ese filtro.{% endif %}</div>
+    {% endfor %}
+</div>
+<div class="px-pie"><div class="px-pie-int">
+    <a href="{% url 'vulcanizado:hoja' %}?semana={{ lunes|date:'Y-m-d' }}" target="_blank" class="px-btn es-borde"><i class="bi bi-printer"></i> Imprimir hoja con objetivo para anotar y firmar</a>
+    {% if hoja_firmada %}
+    <div class="px-aviso es-verde text-center" style="margin-top:8px">Hoja de la semana anotada y firmada.</div>
+    {% else %}
+    <form method="post" action="{% url 'vulcanizado:firmar' %}" style="margin-top:8px">{% csrf_token %}
+        <input type="hidden" name="semana" value="{{ lunes|date:'Y-m-d' }}">
+        <button type="submit" class="px-btn es-punteado es-chico"{% if not hay_enviados %} disabled{% endif %}>Marcar hoja como anotada y firmada</button>
+    </form>
+    {% endif %}
+    <a href="{% url 'vulcanizado:estadisticas' %}?fecha={{ lunes|date:'Y-m-d' }}" class="px-link">Ver estadísticas</a>
+</div></div>
+{% endblock %}

@@ -1,0 +1,62 @@
+{% extends "piso/base.html" %}
+{% block title %}Catálogo de moldes · Vulcanizado | INAHER{% endblock %}
+
+{% block encabezado %}
+<header class="px-head">
+    <div class="px-head-top">
+        <div>
+            <div class="px-eyebrow">Vulcanizado · {{ user.get_short_name|default:user.get_username }}</div>
+            <h1>Catálogo de moldes</h1>
+        </div>
+        <div class="px-head-der">{% include "piso/_salidas.html" %}</div>
+    </div>
+    <form method="get" class="px-buscar" role="search">
+        <i class="bi bi-search"></i>
+        <input type="search" name="q" value="{{ q }}" placeholder="Buscar molde, nota u observación" aria-label="Buscar molde u observación">
+    </form>
+    {% include "vulcanizado/_tabs.html" %}
+</header>
+{% endblock %}
+
+{% block cuerpo %}
+<div class="px-cuerpo">
+    <section class="px-kpis">
+        <div class="px-kpi"><strong>{{ total }}</strong><small>moldes en el catálogo</small></div>
+        <div class="px-kpi es-ambar"><strong>{{ con_piezas }}</strong><small>con piezas por tandada</small></div>
+        <div class="px-kpi{% if con_tiempo < total %} es-rojo{% else %} es-verde-f{% endif %}"><strong>{{ con_tiempo }}</strong><small>con tiempo de vulcanizado</small></div>
+    </section>
+    {% if notas.pernos or notas.rebaba or notas.pulir %}
+    <p class="px-ayuda px-ambar fw-bold">Observaciones en las notas: {{ notas.pernos }} molde{{ notas.pernos|pluralize }} con pernos por hacer, {{ notas.rebaba }} con corte o salida de rebaba y {{ notas.pulir }} por pulir.</p>
+    {% endif %}
+
+    <div class="px-grid-2">
+        <a href="{% url 'vulcanizado:molde_nuevo' %}" class="px-btn es-chico"><i class="bi bi-plus-lg"></i> Nuevo molde</a>
+        <form method="post" action="{% url 'vulcanizado:importar' %}" enctype="multipart/form-data">
+            {% csrf_token %}
+            <label class="px-btn es-borde es-chico" style="position:relative;margin:0">
+                <i class="bi bi-file-earmark-excel"></i> Importar Excel
+                <input type="file" name="archivo" accept=".xlsx" style="position:absolute;inset:0;opacity:0;cursor:pointer" onchange="this.form.submit()" aria-label="Importar el Excel de moldes">
+            </label>
+        </form>
+    </div>
+
+    {% for m in moldes %}
+    <a class="px-card" href="{% url 'vulcanizado:molde' m.pk %}"{% if not m.activo %} style="opacity:.6"{% endif %}>
+        <div class="px-fila">
+            <strong class="px-num">{{ m.modelo }}</strong>
+            {% if not m.activo %}<span class="px-badge">Inactivo</span>
+            {% elif m.faltante == "Falta todo" %}<span class="px-badge es-rojo">Falta todo</span>
+            {% elif m.faltante %}<span class="px-badge es-ambar">{{ m.faltante }}</span>
+            {% else %}<span class="px-badge es-verde">Completo</span>{% endif %}
+        </div>
+        <div class="px-sub">{{ m.get_condicion_display }} · {% if m.num_moldes %}{{ m.num_moldes }} molde{{ m.num_moldes|pluralize }}{% else %}Sin número de moldes{% endif %} · {% if m.piezas_tandada %}{{ m.piezas_tandada }} pz por tandada{% else %}falta piezas por tandada{% endif %}</div>
+        <div class="px-mini">{% if m.tiempo_min is None and m.gramaje_g is None %}Tiempo de vulcanizado y gramaje: falta capturarlos{% else %}{% if m.tiempo_min is not None %}{{ m.tiempo_entero }} min{% else %}falta tiempo{% endif %} · {% if m.gramaje_g is not None %}{{ m.gramaje_g|floatformat:"-1" }} g{% else %}falta gramaje{% endif %}{% endif %}</div>
+        {% if m.notas %}<span class="px-nota d-inline-block" style="margin-top:6px">Notas: {{ m.notas|truncatechars:80 }}</span>{% endif %}
+        {% if m.mis_notas %}<div class="px-mis-notas"><b>Mis notas (quien vulcaniza no las ve):</b>{{ m.mis_notas|truncatechars:120 }}</div>{% endif %}
+        {% if m.observacion %}<span class="px-badge es-ambar" style="margin-top:6px">Observación: {{ m.observacion_nombre|lower }}{% if m.observacion_en %} · {{ m.observacion_en|date:"d/m" }}{% endif %}</span>{% endif %}
+    </a>
+    {% empty %}
+    <div class="px-card px-vacio"><i class="bi bi-boxes"></i>{% if q %}Ningún molde con «{{ q }}».{% else %}El catálogo está vacío: importa el Excel «Moldes de Neopreno» o agrega un molde.{% endif %}</div>
+    {% endfor %}
+</div>
+{% endblock %}

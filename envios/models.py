@@ -1,216 +1,163 @@
-"""Evidencia logística independiente de las entregas y de las tareas de planta.
-
-Un pedido puede salir en varias expediciones; sus fotos y bitácora no se borran
-al completar la entrega ni al archivar el pedido.
 """
-from decimal import Decimal
+Módulo Envíos (Corrección 25 · 1-dic-2026).
 
-from django.conf import settings
-from django.core.exceptions import ValidationError
+Por empacar → Empacado → Enviado (foráneo) o Entregado (local).
+- Empacar sigue siendo una tarea de la Designación: al palomearla, el pedido sale Empacado aquí.
+- Solo quien tiene el permiso «Puede enviar» elige foráneo o local, toma las fotos y cierra el envío.
+- Sin las fotos completas no se puede marcar Enviado ni Entregado.
+- La guía es el mismo dato que «Enviado» en la ficha del pedido (la Entrega).
+"""
 from django.core.validators import FileExtensionValidator, MinValueValidator
 from django.db import models
 from django.db.models import Q
 from django.utils import timezone
 
-from pedidos.models import Entrega, Pedido, Q_ITEM_VIGENTE, max_5mb, solo_guia, texto_seguro
+from pedidos.models import Entrega, Pedido, max_5mb, solo_guia, texto_seguro
 
 
 class Envio(models.Model):
+
     class Tipo(models.TextChoices):
         FORANEO = "FORANEO", "Foráneo"
         LOCAL = "LOCAL", "Local"
 
-    class Estado(models.TextChoices):
-        POR_EMPACAR = "POR_EMPACAR", "Por empacar"
-        EMPACADO = "EMPACADO", "Empacado"
-        LISTO = "LISTO", "Listo para salir"
-        ENVIADO = "ENVIADO", "Enviado"
-        ENTREGADO = "ENTREGADO", "Entregado"
+    class Paqueteria(models.TextChoices):
+        PAQUETEXPRESS = "PAQUETEXPRESS", "Paquetexpress"
+        ESTAFETA = "ESTAFETA", "Estafeta"
+        MERCADO_LIBRE = "MERCADO_LIBRE", "Mercado Libre"
+        OTRA = "OTRA", "Otra"
 
-    class MedioLocal(models.TextChoices):
-        RECOGE = "RECOGE", "Recoge en planta"
-        FLETE = "FLETE", "Flete"
-        PAQUETERIA = "PAQUETERIA", "Paquetería"
+    pedido = models.ForeignKey(Pedido, on_delete=models.CASCADE, related_name="envios")
+    tipo = models.CharField(max_length=10, choices=Tipo.choices, verbose_name="Foráneo o local")
+    paqueteria = models.CharField(max_length=20, choices=Paqueteria.choices, blank=True, default="",
+                                  verbose_name="Paquetería")
+    paqueteria_otra = models.CharField(max_length=60, blank=True, default="", validators=[texto_seguro],
+                                       verbose_name="¿Cuál paquetería?")
+    guia = models.CharField(max_length=40, blank=True, default="", validators=[solo_guia], db_index=True,
+                            verbose_name="Núm. de guía")
+    cajas = models.PositiveSmallIntegerField(null=True, blank=True, validators=[MinValueValidator(1)],
+                                             verbose_name="Cajas")
+    kg = models.DecimalField(max_digits=7, decimal_places=2, null=True, blank=True, verbose_name="Kg")
+    recoge = models.CharField(max_length=80, blank=True, default="", validators=[texto_seguro],
+                              verbose_name="Quién recoge")
+    nota = models.CharField(max_length=200, blank=True, default="", validators=[texto_seguro],
+                            verbose_name="Nota")
 
-    PAQUETERIAS = [*Entrega.Paqueteria.choices, ("MERCADO_LIBRE", "Mercado Libre")]
-    FINALES = (Estado.ENVIADO, Estado.ENTREGADO)
-
-    pedido = models.ForeignKey(
-        Pedido, on_delete=models.SET_NULL, null=True, blank=True, related_name="envios",
-        verbose_name="Pedido",
-    )
-    pedido_numero = models.CharField(max_length=30, db_index=True, verbose_name="Número de pedido")
-    cliente_nombre = models.CharField(max_length=150, blank=True, default="", verbose_name="Cliente")
-    tipo = models.CharField(max_length=10, choices=Tipo.choices, verbose_name="Destino")
-    estado = models.CharField(
-        max_length=15, choices=Estado.choices, default=Estado.POR_EMPACAR, verbose_name="Estado",
-    )
-    fecha_programada = models.DateField(default=timezone.localdate, verbose_name="Fecha programada")
-    cantidad = models.PositiveIntegerField(null=True, blank=True, verbose_name="Piezas que salen")
-    cajas = models.PositiveSmallIntegerField(default=1, validators=[MinValueValidator(1)], verbose_name="Cajas")
-    peso_kg = models.DecimalField(
-        max_digits=8, decimal_places=2, null=True, blank=True,
-        validators=[MinValueValidator(Decimal("0.01"))], verbose_name="Peso (kg)",
-    )
-    paqueteria = models.CharField(max_length=20, blank=True, default="", choices=PAQUETERIAS)
-    paqueteria_otra = models.CharField(max_length=60, blank=True, default="", validators=[texto_seguro])
-    guia = models.CharField(max_length=40, blank=True, default="", validators=[solo_guia], db_index=True)
-    medio_local = models.CharField(max_length=15, blank=True, default="", choices=MedioLocal.choices)
-    recibe = models.CharField(max_length=100, blank=True, default="", validators=[texto_seguro])
-    notas = models.TextField(blank=True, default="")
-    creado_por = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
-        related_name="envios_creados",
-    )
-    enviado_por = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
-        related_name="envios_finalizados",
-    )
+    creado_por = models.CharField(max_length=150, blank=True, default="")
     creado_en = models.DateTimeField(auto_now_add=True)
-    actualizado_en = models.DateTimeField(auto_now=True)
-    enviado_en = models.DateTimeField(null=True, blank=True)
+    cerrado_por = models.CharField(max_length=150, blank=True, default="")
+    cerrado_en = models.DateTimeField(null=True, blank=True, db_index=True)
+    # La entrega que se registró al cerrar (la misma de «Enviado» en la ficha del pedido)
+    entrega = models.ForeignKey(Entrega, on_delete=models.SET_NULL, null=True, blank=True, related_name="envios")
 
     class Meta:
-        ordering = ["-creado_en", "-pk"]
-        permissions = [("puede_enviar", "Puede enviar")]
-        constraints = [
-            models.UniqueConstraint(
-                fields=["pedido"],
-                condition=~Q(estado__in=["ENVIADO", "ENTREGADO"]),
-                name="envio_un_pendiente_por_pedido",
-            ),
-        ]
+        ordering = ["-creado_en", "-id"]
         verbose_name = "Envío"
         verbose_name_plural = "Envíos"
+        permissions = [("puede_enviar", "Puede enviar")]
+        constraints = [
+            models.UniqueConstraint(fields=["pedido"], condition=Q(cerrado_en__isnull=True), name="un_envio_abierto_por_pedido"),
+        ]
 
     def __str__(self):
-        return f"{self.pedido_numero} · {self.get_tipo_display()} · {self.get_estado_display()}"
+        return f"Envío {self.pedido.numero} · {self.get_tipo_display()}"
 
-    def save(self, *args, **kwargs):
-        # Copia de los identificadores: las evidencias sobreviven si se elimina el Pedido.
-        if self.pedido_id and not self.pedido_numero:
-            self.pedido_numero = self.pedido.numero
-            if self.pedido.cliente_id:
-                self.cliente_nombre = self.pedido.cliente.nombre
-        super().save(*args, **kwargs)
+    # ----- fotos -----
+    @property
+    def fotos_requeridas(self):
+        return FotoEnvio.REQUERIDAS[self.tipo]
+
+    def fotos_por_tipo(self):
+        return {f.tipo: f for f in self.fotos.all()}
 
     @property
-    def estado_visible(self):
-        """Empacado se calcula de las ✓ de Designación, sin duplicar su estado."""
-        if self.estado == self.Estado.POR_EMPACAR and self.esta_empacado:
-            return self.Estado.EMPACADO
-        return self.estado
+    def fotos_faltan(self):
+        tiene = set(self.fotos_por_tipo())
+        return [t for t in self.fotos_requeridas if t not in tiene]
 
-    @property
-    def esta_empacado(self):
-        if not self.pedido_id:
-            return False
-        tareas = self.pedido.items_designacion.filter(Q_ITEM_VIGENTE).filter(
-            Q(operacion_madre__nombre__iexact="Empaquetar") |
-            Q(operacion_madre__nombre__iexact="Empacar")
-        )
-        return tareas.exists() and not tareas.filter(hecho=False).exists()
-
+    # ----- datos -----
     @property
     def paqueteria_nombre(self):
-        return self.paqueteria_otra if self.paqueteria == "OTRA" else self.get_paqueteria_display()
+        if self.paqueteria == self.Paqueteria.OTRA:
+            return self.paqueteria_otra or "Otra"
+        return self.get_paqueteria_display()
 
-    def validar_finalizacion(self):
-        """Regla de negocio central: ninguna salida sin evidencia ni autorización de datos."""
+    @property
+    def cerrado(self):
+        return self.cerrado_en is not None
+
+    def datos_faltan(self):
+        """Lo que falta capturar (sin contar fotos) para poder cerrar."""
         faltan = []
-        if not self.esta_empacado:
-            faltan.append("la tarea Empaquetar completada")
-        if not self.cajas or self.cajas < 1:
-            faltan.append("el número de cajas")
-        if self.cantidad is None or self.cantidad < 1:
-            faltan.append("las piezas que salen")
-
         if self.tipo == self.Tipo.FORANEO:
             if not self.paqueteria:
                 faltan.append("la paquetería")
+            elif self.paqueteria == self.Paqueteria.OTRA and not self.paqueteria_otra:
+                faltan.append("el nombre de la paquetería")
             if not self.guia:
                 faltan.append("el número de guía")
-            if not self.peso_kg or self.peso_kg <= 0:
-                faltan.append("el peso en kg")
-        elif self.tipo == self.Tipo.LOCAL:
-            if not self.medio_local:
-                faltan.append("cómo se entrega en local")
-            if not self.recibe.strip():
-                faltan.append("el nombre de quien recibe")
-            if self.medio_local == self.MedioLocal.PAQUETERIA and not self.paqueteria:
-                faltan.append("la paquetería")
-        else:
-            faltan.append("el tipo de envío")
+        elif not self.recoge:
+            faltan.append("el nombre de quien recoge")
+        return faltan
 
-        if self.paqueteria == "OTRA" and not self.paqueteria_otra.strip():
-            faltan.append("el nombre de la otra paquetería")
+    def traer_guia_del_pedido(self):
+        """La guía es una sola: si ya se capturó en «Enviado» de la ficha del pedido, aparece aquí."""
+        if self.tipo != self.Tipo.FORANEO or self.guia:
+            return
+        entrega = (self.pedido.entregas.exclude(guia="").filter(envios__isnull=True)
+                   .order_by("-registrada_en", "-id").first())
+        if entrega:
+            self.guia = entrega.guia
+            if not self.paqueteria and entrega.paqueteria in self.Paqueteria.values:
+                self.paqueteria = entrega.paqueteria
+                self.paqueteria_otra = entrega.paqueteria_otra
+            self.save(update_fields=["guia", "paqueteria", "paqueteria_otra"])
 
-        fotos = set(self.evidencias.values_list("tipo", flat=True)) if self.pk else set()
-        for tipo, etiqueta in (
-            (EvidenciaEnvio.Tipo.PRODUCTO, "la foto del producto dentro de la caja"),
-            (EvidenciaEnvio.Tipo.CAJA, "la foto de la caja cerrada"),
-        ):
-            if tipo not in fotos:
-                faltan.append(etiqueta)
-        if self.tipo == self.Tipo.LOCAL and EvidenciaEnvio.Tipo.FIRMA not in fotos:
-            faltan.append("la firma de recepción")
-
-        if faltan:
-            raise ValidationError("Falta registrar: " + ", ".join(faltan) + ".")
-
-    def marcar_finalizado(self, usuario):
-        """Cerrar el envío con el estado propio de su destino, tras validar fotos."""
-        if self.estado in self.FINALES:
-            raise ValidationError("Este envío ya fue finalizado y no se puede reenviar.")
-        if self.estado != self.Estado.LISTO:
-            raise ValidationError("Primero marca el envío como Listo para salir.")
-        self.validar_finalizacion()
-        self.estado = self.Estado.ENVIADO if self.tipo == self.Tipo.FORANEO else self.Estado.ENTREGADO
-        self.enviado_por = usuario
-        self.enviado_en = timezone.now()
-        self.save(update_fields=["estado", "enviado_por", "enviado_en", "actualizado_en"])
-
-    def marcar_listo(self):
-        if self.estado in self.FINALES:
-            raise ValidationError("El envío ya está finalizado.")
-        if not self.esta_empacado:
-            raise ValidationError("Primero debe quedar completada la tarea Empaquetar.")
-        self.estado = self.Estado.LISTO
-        self.save(update_fields=["estado", "actualizado_en"])
+    def pasar_guia_a_la_entrega(self):
+        """Y al revés: lo que se corrige aquí se ve en la ficha del pedido."""
+        if not self.entrega_id:
+            return
+        e = self.entrega
+        nueva = {
+            "guia": self.guia if self.tipo == self.Tipo.FORANEO else e.guia,
+            "paqueteria": self.paqueteria if self.tipo == self.Tipo.FORANEO else Entrega.Paqueteria.CLIENTE_RECOGE,
+            "paqueteria_otra": self.paqueteria_otra if self.paqueteria == self.Paqueteria.OTRA else "",
+            "recibe": self.recoge if self.tipo == self.Tipo.LOCAL else e.recibe,
+        }
+        if any(getattr(e, k) != v for k, v in nueva.items()):
+            for k, v in nueva.items():
+                setattr(e, k, v)
+            e.save(update_fields=list(nueva))
+            e.pedido.actualizar_busqueda()
 
 
-class EvidenciaEnvio(models.Model):
+class FotoEnvio(models.Model):
+    """Cada foto guarda quién la tomó, fecha y hora."""
+
     class Tipo(models.TextChoices):
-        PRODUCTO = "PRODUCTO", "Producto dentro de la caja"
-        CAJA = "CAJA", "Caja cerrada y guía"
-        FIRMA = "FIRMA", "Firma de quien recibe"
+        PRODUCTO = "PRODUCTO", "Producto dentro"
+        CAJA = "CAJA", "Caja cerrada"
+        COMPROBANTE = "COMPROBANTE", "Comprobante de quien recoge"
 
-    envio = models.ForeignKey(Envio, on_delete=models.CASCADE, related_name="evidencias")
-    tipo = models.CharField(max_length=10, choices=Tipo.choices)
-    archivo = models.ImageField(
+    REQUERIDAS = {
+        Envio.Tipo.FORANEO: [Tipo.PRODUCTO, Tipo.CAJA],
+        Envio.Tipo.LOCAL: [Tipo.PRODUCTO, Tipo.CAJA, Tipo.COMPROBANTE],
+    }
+
+    envio = models.ForeignKey(Envio, on_delete=models.CASCADE, related_name="fotos")
+    tipo = models.CharField(max_length=12, choices=Tipo.choices)
+    imagen = models.ImageField(
         upload_to="envios/%Y/%m/",
         validators=[FileExtensionValidator(["jpg", "jpeg", "png", "webp"]), max_5mb],
     )
-    capturada_por = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
-        related_name="evidencias_envio",
-    )
-    capturada_en = models.DateTimeField(auto_now_add=True)
+    tomada_por = models.CharField(max_length=150, blank=True, default="")
+    tomada_en = models.DateTimeField(default=timezone.now)
 
     class Meta:
-        ordering = ["-capturada_en", "-pk"]
-        verbose_name = "Evidencia de envío"
-        verbose_name_plural = "Evidencias de envío"
+        ordering = ["tomada_en", "id"]
+        constraints = [models.UniqueConstraint(fields=["envio", "tipo"], name="una_foto_por_tipo")]
+        verbose_name = "Foto de envío"
+        verbose_name_plural = "Fotos de envío"
 
-
-class MovimientoEnvio(models.Model):
-    envio = models.ForeignKey(Envio, on_delete=models.CASCADE, related_name="movimientos")
-    accion = models.CharField(max_length=40)
-    detalle = models.CharField(max_length=255, blank=True, default="")
-    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
-    registrado_en = models.DateTimeField(auto_now_add=True)
-
-    class Meta:
-        ordering = ["-registrado_en", "-pk"]
-        verbose_name = "Movimiento de envío"
-        verbose_name_plural = "Bitácora de envíos"
+    def __str__(self):
+        return f"{self.get_tipo_display()} · {self.envio}"

@@ -1,0 +1,81 @@
+{% extends "piso/base.html" %}
+{% block title %}Reporte {{ plan.fecha|date:"d/m" }} · Vulcanizado | INAHER{% endblock %}
+
+{% block encabezado %}
+<header class="px-head">
+    <div class="px-head-top">
+        <a href="{% url 'vulcanizado:bitacora' %}?semana={{ plan.fecha|date:'Y-m-d' }}" class="px-volver"><i class="bi bi-chevron-left"></i> Bitácora</a>
+        <div class="px-head-der">{% include "piso/_salidas.html" %}</div>
+    </div>
+    <div class="px-head-top">
+        <h1>Reporte del día</h1>
+        <span class="px-head-der">{{ plan.fecha|date:"D j M"|lower }}</span>
+    </div>
+    <div class="px-pills">
+        {% if plan.enviado %}
+        <span class="px-pill {% if plan.tarde %}es-ambar{% else %}es-verde{% endif %}">{% if plan.tarde %}Enviado tarde{% else %}Enviado{% endif %} por {{ plan.enviado_por|default:"—" }} · {% if plan.tarde %}{{ plan.enviado_en|date:"D j"|lower }} {% endif %}{{ plan.enviado_en|time:"H:i" }}</span>
+        {% if plan.cumplio is not None %}<span class="px-pill es-ambar">Cumplió {{ plan.cumplio }} % del pronóstico</span>{% endif %}
+        {% elif plan.sin_reporte %}<span class="px-pill" style="background:#FDE2E2;color:#B42318">Sin reporte</span>
+        {% else %}<span class="px-pill es-blanca">Todavía no envía el reporte</span>{% endif %}
+    </div>
+</header>
+{% endblock %}
+
+{% block cuerpo %}
+<form method="post" class="px-cuerpo">
+    {% csrf_token %}
+    {% for l in lineas %}
+    <section class="px-card">
+        <div class="px-fila">
+            <strong class="px-num">{{ l.molde.modelo }}</strong>
+            {% if plan.enviado and l.objetivo %}{% if l.faltaron %}<span class="px-badge es-ambar">Faltaron {{ l.faltaron }} pz</span>{% else %}<span class="px-badge es-verde">Cumplió</span>{% endif %}{% endif %}
+        </div>
+        {% if corregir %}
+        <div class="px-grid-2" style="grid-template-columns:repeat(4,1fr);margin:8px 0">
+            <div><label class="px-label">Pronóstico</label><input type="number" min="0" name="objetivo_{{ l.pk }}" value="{{ l.objetivo|default_if_none:'' }}" class="px-input"></div>
+            <div><label class="px-label">Buenas</label><input type="number" min="0" name="buenas_{{ l.pk }}" value="{{ l.buenas }}" class="px-input"></div>
+            <div><label class="px-label">Merma</label><input type="number" min="0" name="merma_{{ l.pk }}" value="{{ l.merma }}" class="px-input"></div>
+            <div><label class="px-label">Tandadas</label><input type="number" min="0" name="tandadas_{{ l.pk }}" value="{{ l.tandadas }}" class="px-input"></div>
+        </div>
+        {% else %}
+        <div class="px-numeros">
+            <div><b>{{ l.objetivo|default_if_none:"—" }}</b><small>pronóstico</small></div>
+            <div><b>{{ l.buenas }}</b><small>buenas</small></div>
+            <div><b>{{ l.merma }}</b><small>merma · {{ l.merma_pct }} %</small></div>
+            <div><b>{{ l.tandadas }}{% if l.tandadas_plan %} de {{ l.tandadas_plan }}{% endif %}</b><small>tandadas</small></div>
+        </div>
+        {% endif %}
+        <div class="px-barra{% if l.cumplio is not None and l.cumplio < 90 %} es-naranja{% endif %}"><span style="width:{% if l.cumplio is None %}0{% elif l.cumplio > 100 %}100{% else %}{{ l.cumplio }}{% endif %}%"></span></div>
+        <div class="px-fotos" style="margin-top:10px">
+            {% if l.foto_moldes %}<a href="{{ l.foto_moldes.url }}" target="_blank" rel="noopener" class="px-foto es-oscura" style="padding:4px"><img src="{{ l.foto_moldes.url }}" alt="Foto de los moldes" class="px-miniatura"><span>Foto de los moldes · {{ l.foto_moldes_en|time:"H:i" }}</span></a>
+            {% else %}<div class="px-foto"><i class="bi bi-camera"></i><span class="px-rojo">Sin foto de los moldes</span></div>{% endif %}
+            {% if l.foto_pieza %}<a href="{{ l.foto_pieza.url }}" target="_blank" rel="noopener" class="px-foto es-oscura" style="padding:4px"><img src="{{ l.foto_pieza.url }}" alt="Foto de la pieza final" class="px-miniatura"><span>Foto de la pieza final · {{ l.foto_pieza_en|time:"H:i" }}</span></a>
+            {% else %}<div class="px-foto"><i class="bi bi-camera"></i><span class="px-rojo">Sin foto de la pieza final</span></div>{% endif %}
+        </div>
+        {% if l.observacion %}<div class="px-nota" style="margin-top:8px">Observación del molde: {{ l.observacion_nombre|lower }}</div>{% endif %}
+    </section>
+    {% endfor %}
+
+    <section class="px-card">
+        <h2 class="px-card-titulo" style="margin-bottom:4px">Nota de {{ plan.enviado_por|default:"quien vulcaniza" }}</h2>
+        <div>{% if plan.pasos_algo %}{{ plan.pasos_algo|join:", " }}{% if plan.nota %} · {% endif %}{% endif %}{{ plan.nota }}{% if not plan.pasos_algo and not plan.nota %}<span class="px-mini">Sin nota</span>{% endif %}</div>
+    </section>
+
+    {% if plan.correcciones %}
+    <section class="px-card">
+        <h2 class="px-card-titulo" style="margin-bottom:4px">Correcciones</h2>
+        <div class="px-mini" style="white-space:pre-line">{{ plan.correcciones }}</div>
+    </section>
+    {% endif %}
+
+    {% if corregir %}
+    <button type="submit" class="px-btn es-teal">Guardar corrección</button>
+    <a href="{% url 'vulcanizado:reporte' plan.fecha|date:'Y-m-d' %}" class="px-link">Cancelar</a>
+    {% elif plan.enviado %}
+    <a href="?corregir=1" class="px-btn es-borde"><i class="bi bi-pencil"></i> Corregir números</a>
+    {% else %}
+    <a href="{% url 'vulcanizado:plan' %}?fecha={{ plan.fecha|date:'Y-m-d' }}" class="px-btn es-borde">Ver el plan del día</a>
+    {% endif %}
+    <p class="px-ayuda text-center">Te llega en cuanto lo envía. El pronóstico solo lo ves tú. También lo anota a mano en su hoja y la firma.</p>
+</form>
+{% endblock %}

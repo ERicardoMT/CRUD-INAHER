@@ -1,0 +1,55 @@
+{% extends "piso/base.html" %}
+{% block title %}¿Quién puede enviar? | INAHER{% endblock %}
+
+{% block encabezado %}
+<header class="px-head">
+    <div class="px-head-top">
+        <a href="{% url 'core:usuarios' %}" class="px-volver"><i class="bi bi-chevron-left"></i> Usuarios</a>
+        <div class="px-head-der">{% include "piso/_salidas.html" %}</div>
+    </div>
+    <div class="px-eyebrow">Administración · Usuarios</div>
+    <h1>¿Quién puede enviar?</h1>
+    <div class="px-head-sub">Solo tú (administrador) cambias esto.</div>
+</header>
+{% endblock %}
+
+{% block cuerpo %}
+<div class="px-cuerpo">
+    <section class="px-card px-lista" id="enviar">
+        {% for f in filas %}
+        <div class="px-renglon">
+            <span class="px-avatar{% if not f.enviar %} es-apagado{% endif %}">{{ f.nombre|first|upper }}</span>
+            <span class="px-crece"><strong class="d-block">{{ f.nombre }}</strong><span class="px-mini">{{ f.rol }}{% if f.user.operario %} · {{ f.user.operario.nombre }}{% endif %}</span></span>
+            <form method="post" action="{% url 'core:permiso_piso_cambiar' f.user.pk 'enviar' %}">{% csrf_token %}
+                <button type="submit" class="px-switch{% if f.enviar %} es-on{% endif %}" role="switch" aria-checked="{{ f.enviar|yesno:'true,false' }}"
+                        aria-label="Puede enviar: {{ f.nombre }}"{% if f.user.is_superuser %} disabled title="Superusuario: siempre puede"{% endif %}></button>
+            </form>
+        </div>
+        {% endfor %}
+    </section>
+
+    <section class="px-card">
+        <h2 class="px-card-titulo">Cómo funciona</h2>
+        <ol class="px-pasos-num">
+            <li><b class="n">1</b><span><b>Empacar</b> es una tarea de la designación. La hace cualquiera y le sale en su perfil.</span></li>
+            <li><b class="n">2</b><span>Al palomear la tarea, el pedido pasa solo a <b>Empacado</b> en Envíos.</span></li>
+            <li><b class="n">3</b><span>Solo quien tiene el permiso elige <b>foráneo o local</b>, toma las <b>fotos</b> y marca <b>Enviado</b> o <b>Entregado</b>.</span></li>
+        </ol>
+    </section>
+
+    <section class="px-card px-lista" id="vulcanizar">
+        <h2 class="px-card-titulo">¿Quién vulcaniza?</h2>
+        <p class="px-mini" style="margin:-4px 0 4px">Ve solo los 2 modelos del día (sin objetivo), captura y envía el reporte.</p>
+        {% for f in filas %}
+        <div class="px-renglon">
+            <span class="px-avatar{% if not f.vulcanizar %} es-apagado{% endif %}">{{ f.nombre|first|upper }}</span>
+            <span class="px-crece"><strong class="d-block">{{ f.nombre }}</strong><span class="px-mini">{{ f.rol }}</span></span>
+            <form method="post" action="{% url 'core:permiso_piso_cambiar' f.user.pk 'vulcanizar' %}">{% csrf_token %}
+                <button type="submit" class="px-switch{% if f.vulcanizar %} es-on{% endif %}" role="switch" aria-checked="{{ f.vulcanizar|yesno:'true,false' }}"
+                        aria-label="Vulcaniza: {{ f.nombre }}"{% if f.user.is_superuser %} disabled title="Superusuario: siempre puede"{% endif %}></button>
+            </form>
+        </div>
+        {% endfor %}
+    </section>
+</div>
+{% endblock %}

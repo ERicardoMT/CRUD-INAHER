@@ -1,0 +1,18 @@
+{# «Más info» del molde: fotos, gramaje, tiempo, condición y notas (lo ven administrador y quien vulcaniza) #}
+<div class="px-fotos" style="margin-top:8px">
+    {% if m.foto_molde %}<a href="{{ m.foto_molde.url }}" target="_blank" rel="noopener" class="px-foto es-oscura" style="padding:4px"><img src="{{ m.foto_molde.url }}" alt="Foto del molde {{ m.modelo }}" class="px-miniatura"><span>Foto del molde</span></a>
+    {% else %}<div class="px-foto es-oscura"><i class="bi bi-camera"></i><span>Sin foto del molde</span></div>{% endif %}
+    {% if m.foto_pieza %}<a href="{{ m.foto_pieza.url }}" target="_blank" rel="noopener" class="px-foto es-oscura" style="padding:4px"><img src="{{ m.foto_pieza.url }}" alt="Foto de la pieza final {{ m.modelo }}" class="px-miniatura"><span>Foto de la pieza final</span></a>
+    {% else %}<div class="px-foto es-oscura"><i class="bi bi-camera"></i><span>Sin foto de la pieza final</span></div>{% endif %}
+</div>
+<div class="px-info">
+    <div><b>{% if m.gramaje_g is not None %}{{ m.gramaje_g|floatformat:"-1" }} g{% else %}—{% endif %}</b><small>gramaje</small></div>
+    <div><b>{% if m.tiempo_min is not None %}{{ m.tiempo_entero }} min{% else %}—{% endif %}</b><small>tiempo</small></div>
+    {% if con_piezas %}<div><b>{% if m.piezas_tandada %}{{ m.piezas_tandada }} pz{% else %}—{% endif %}</b><small>por tandada</small></div>{% endif %}
+    <div><b class="px-verde">{{ m.get_condicion_display }}</b><small>condición</small></div>
+</div>
+{% if m.notas %}<div class="px-nota" style="margin-top:8px">Notas: {{ m.notas }}</div>{% endif %}
+{% if privadas %}
+<div class="px-mis-notas"><b><i class="bi bi-lock"></i> Mis notas (quien vulcaniza no las ve)</b>{% if m.mis_notas %}{{ m.mis_notas|linebreaksbr }}{% else %}<span class="px-mini">Sin notas.</span>{% endif %}
+    <a href="{% url 'vulcanizado:molde' m.pk %}" class="px-mini d-block" style="margin-top:4px">Editar en el catálogo</a></div>
+{% endif %}
