@@ -335,8 +335,7 @@ input[type="file"].px-input::file-selector-button { margin-right: 8px; padding: 
 @media (max-width: 420px) {
     .px-tab { padding: 6px 9px; font-size: 11.5px; }
     .px-grid-2.es-fotos { grid-template-columns: 1fr; }
-}
-/* Computadora: aprovechar el ancho (en celular no cambia nada) */
+}/* Computadora: aprovechar el ancho (en celular no cambia nada) */
 @media (min-width: 992px) {
     .px-app, .px-hoja { max-width: 1140px; }
     .px-pie-int { max-width: 1108px; }

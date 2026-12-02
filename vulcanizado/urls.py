@@ -15,5 +15,7 @@ urlpatterns = [
     path("moldes/", views.moldes, name="moldes"),
     path("moldes/nuevo/", views.molde, name="molde_nuevo"),
     path("moldes/importar/", views.importar, name="importar"),
+    path("moldes/exportar/", views.exportar, name="exportar"),
+    path("moldes/fotos/", views.importar_fotos, name="importar_fotos"),
     path("moldes/<int:pk>/", views.molde, name="molde"),
 ]

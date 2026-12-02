@@ -31,19 +31,25 @@
 
     <div class="px-grid-2">
         <a href="{% url 'vulcanizado:molde_nuevo' %}" class="px-btn es-chico"><i class="bi bi-plus-lg"></i> Nuevo molde</a>
-        <form method="post" action="{% url 'vulcanizado:importar' %}" enctype="multipart/form-data">
-            {% csrf_token %}
-            <label class="px-btn es-borde es-chico" style="position:relative;margin:0">
-                <i class="bi bi-file-earmark-excel"></i> Importar Excel
-                <input type="file" name="archivo" accept=".xlsx" style="position:absolute;inset:0;opacity:0;cursor:pointer" onchange="this.form.submit()" aria-label="Importar el Excel de moldes">
-            </label>
-        </form>
+        <a href="{% url 'vulcanizado:exportar' %}" class="px-btn es-teal es-chico" download><i class="bi bi-file-earmark-excel"></i> Exportar Excel</a>
+        {% url 'vulcanizado:importar' as url_importar %}
+        {% include "vulcanizado/_subir_archivo.html" with accion=url_importar nombre="archivo" acepta=".xlsx" icono="bi-file-earmark-arrow-up" texto="Importar Excel" ayuda="Importar el Excel de moldes" %}
+        {% url 'vulcanizado:importar_fotos' as url_fotos %}
+        {% include "vulcanizado/_subir_archivo.html" with accion=url_fotos nombre="fotos" acepta=".zip" icono="bi-file-earmark-zip" texto="Fotos (ZIP)" ayuda="Subir las fotos de los moldes en un ZIP" %}
     </div>
+    <p class="px-ayuda">
+        <b>Exportar</b> baja el catálogo con las columnas que lee Importar{% if not total %}; con el catálogo vacío baja solo los encabezados: esa es la plantilla{% endif %}.
+        <b>Importar</b> reconoce cada molde por su <b>#</b>: solo corrige lo que cambió y crea los renglones nuevos.
+        Columnas: # · Modelo · Condición · No. de moldes · Piezas por tandada · Tiempo de vulcanizado (min) · Gramaje (g) · Notas · Mis notas · Foto del molde · Foto del molde individual · Foto de la pieza final (las fotos, pegadas en su celda).
+    </p>
+    <p class="px-ayuda">
+        <b>Fotos (ZIP)</b>: cada foto con el # del molde en el nombre: «7.jpg» o «7 molde.jpg» (foto del molde), «7 individual.jpg» (molde individual) y «7 pieza.jpg» (pieza final). También sirven carpetas «molde», «individual» y «pieza». Reemplazan la foto que ya tenía.
+    </p>
 
     {% for m in moldes %}
     <a class="px-card" href="{% url 'vulcanizado:molde' m.pk %}"{% if not m.activo %} style="opacity:.6"{% endif %}>
         <div class="px-fila">
-            <strong class="px-num">{{ m.modelo }}</strong>
+            <strong class="px-num">{{ m.modelo }}{% if m.numero %} <small class="px-mini">#{{ m.numero }}</small>{% endif %}</strong>
             {% if not m.activo %}<span class="px-badge">Inactivo</span>
             {% elif m.faltante == "Falta todo" %}<span class="px-badge es-rojo">Falta todo</span>
             {% elif m.faltante %}<span class="px-badge es-ambar">{{ m.faltante }}</span>

@@ -37,7 +37,10 @@ class Molde(models.Model):
         VIEJO = "VIEJO", "Viejo"
         DANADO = "DANADO", "Dañado"
 
-    modelo = models.CharField(max_length=60, unique=True, verbose_name="Modelo")
+    # El «#» del Excel reconoce a cada molde al volver a importar. El modelo se puede repetir:
+    # 15 modelos tienen juego viejo y nuevo (M-338, IVH-3, NS-1…) (Control 02-dic, 24b)
+    numero = models.PositiveIntegerField(unique=True, null=True, blank=True, verbose_name="Número de molde (#)")
+    modelo = models.CharField(max_length=60, verbose_name="Modelo")
     condicion = models.CharField(max_length=10, choices=Condicion.choices, default=Condicion.NUEVO, verbose_name="Condición")
     num_moldes = models.PositiveSmallIntegerField(null=True, blank=True, verbose_name="Número de moldes")
     piezas_tandada = models.PositiveSmallIntegerField(null=True, blank=True, verbose_name="Piezas por tandada")
@@ -48,6 +51,7 @@ class Molde(models.Model):
     # Privadas del administrador (próximas correcciones, pendientes): quien vulcaniza nunca las ve
     mis_notas = models.TextField(blank=True, default="", verbose_name="Mis notas (quien vulcaniza no las ve)")
     foto_molde = models.ImageField(upload_to="vulcanizado/moldes/", verbose_name="Foto del molde", **FOTO)
+    foto_individual = models.ImageField(upload_to="vulcanizado/moldes/", verbose_name="Foto del molde individual", **FOTO)
     foto_pieza = models.ImageField(upload_to="vulcanizado/piezas/", verbose_name="Foto de la pieza final", **FOTO)
     # Última observación que marcó quien vulcaniza (queda en el catálogo)
     observacion = models.CharField(max_length=15, choices=Observacion.choices, blank=True, default="")
@@ -62,6 +66,11 @@ class Molde(models.Model):
 
     def __str__(self):
         return self.modelo
+
+    def save(self, *args, **kwargs):
+        if self.numero is None:  # el siguiente número libre
+            self.numero = (Molde.objects.aggregate(n=models.Max("numero"))["n"] or 0) + 1
+        super().save(*args, **kwargs)
 
     @property
     def tiempo_entero(self):

@@ -7,6 +7,7 @@ from django.contrib.auth.decorators import permission_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import Q
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -17,7 +18,7 @@ from core.roles import nombre_de
 from pedidos.fotos import comprimir_foto
 from pedidos.models import max_5mb
 
-from .excel import importar_moldes
+from .excel import exportar_moldes, importar_fotos_zip, importar_moldes
 from .models import MINUTOS_PRENSA, LineaPlan, Molde, Observacion, PlanDia, lunes_de, pronostico
 
 ADMINISTRAR = "vulcanizado.administrar_vulcanizado"
@@ -38,8 +39,14 @@ def _foto(archivo, quien=""):
 
 
 def _moldes_json():
-    return [{"id": m.pk, "modelo": m.modelo, "resumen": m.resumen}
-            for m in Molde.objects.filter(activo=True).order_by("modelo")]
+    moldes = list(Molde.objects.filter(activo=True).order_by("modelo", "numero"))
+    veces = {}
+    for m in moldes:
+        veces[m.modelo] = veces.get(m.modelo, 0) + 1
+    # Juego viejo y nuevo del mismo modelo: se distinguen por su # y su condición
+    return [{"id": m.pk, "resumen": m.resumen,
+             "modelo": m.modelo if veces[m.modelo] == 1 else f"{m.modelo} · #{m.numero} {m.get_condicion_display().lower()}"}
+            for m in moldes]
 
 
 # ---------------------------------------------------------------- 1 · Plan del día
@@ -393,10 +400,11 @@ def estadisticas(request):
 class MoldeForm(forms.ModelForm):
     class Meta:
         model = Molde
-        fields = ["modelo", "condicion", "num_moldes", "piezas_tandada", "tiempo_min", "gramaje_g", "notas", "mis_notas",
-                  "foto_molde", "foto_pieza", "observacion", "observacion_texto", "activo"]
+        fields = ["numero", "modelo", "condicion", "num_moldes", "piezas_tandada", "tiempo_min", "gramaje_g", "notas",
+                  "mis_notas", "foto_molde", "foto_individual", "foto_pieza", "observacion", "observacion_texto", "activo"]
         widgets = {"notas": forms.Textarea(attrs={"rows": 3}), "mis_notas": forms.Textarea(attrs={"rows": 3})}
         labels = {"observacion": "Observación del molde", "observacion_texto": "¿Cuál? (si es «Otro»)"}
+        help_texts = {"numero": "Vacío: se pone el siguiente."}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -416,6 +424,9 @@ class MoldeForm(forms.ModelForm):
 
     def clean_foto_molde(self):
         return self._foto("foto_molde")
+
+    def clean_foto_individual(self):
+        return self._foto("foto_individual")
 
     def clean_foto_pieza(self):
         return self._foto("foto_pieza")
@@ -465,7 +476,47 @@ def importar(request):
     except ValueError as e:
         messages.error(request, str(e))
         return redirect("vulcanizado:moldes")
-    messages.success(request, f"Excel importado: {r['nuevos']} moldes nuevos, {r['actualizados']} actualizados"
-                     + (f", {r['omitidos']} renglones sin modelo omitidos" if r["omitidos"] else "") + ".")
+    partes = [f"{r['corregidos']} corregido{'s' if r['corregidos'] != 1 else ''}",
+              f"{r['nuevos']} nuevo{'s' if r['nuevos'] != 1 else ''}", f"{r['sin_cambio']} sin cambio"]
+    if r["fotos"]:
+        partes.append(f"{r['fotos']} foto{'s' if r['fotos'] != 1 else ''}")
+    if r["omitidos"]:
+        partes.append(f"{r['omitidos']} renglones sin modelo omitidos")
+    messages.success(request, "Excel importado: " + " · ".join(partes) + ".")
     return redirect("vulcanizado:moldes")
+
+
+@require_POST
+@administra
+def importar_fotos(request):
+    """Fotos en un ZIP, nombradas con el # del molde (Control 02-dic, 24b, opción b)."""
+    archivo = request.FILES.get("fotos")
+    if not archivo:
+        messages.error(request, "Elige el archivo .zip con las fotos.")
+        return redirect("vulcanizado:moldes")
+    try:
+        r = importar_fotos_zip(archivo)
+    except ValueError as e:
+        messages.error(request, str(e))
+        return redirect("vulcanizado:moldes")
+    partes = [f"{r['fotos']} foto{'s' if r['fotos'] != 1 else ''} puesta{'s' if r['fotos'] != 1 else ''}"]
+    if r["sin_molde"]:
+        numeros = ", ".join(f"#{n}" for n in r["sin_molde"][:10]) + ("…" if len(r["sin_molde"]) > 10 else "")
+        partes.append(f"sin molde con ese número: {numeros}")
+    if r["no_reconocidas"]:
+        partes.append(f"{r['no_reconocidas']} sin número de molde en el nombre o dañadas")
+    (messages.success if r["fotos"] else messages.warning)(request, "Fotos del ZIP: " + " · ".join(partes) + ".")
+    return redirect("vulcanizado:moldes")
+
+
+@administra
+def exportar(request):
+    """El catálogo completo con las columnas que lee Importar; vacío, baja la plantilla (Control 02-dic, 24b)."""
+    libro = exportar_moldes()
+    nombre = ("Plantilla_moldes_de_neopreno.xlsx" if libro.active.max_row == 1
+              else f"Moldes_de_Neopreno_{timezone.localdate():%Y-%m-%d}.xlsx")
+    respuesta = HttpResponse(content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    respuesta["Content-Disposition"] = f'attachment; filename="{nombre}"'
+    libro.save(respuesta)
+    return respuesta
 

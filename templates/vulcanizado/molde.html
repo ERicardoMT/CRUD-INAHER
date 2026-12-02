@@ -18,10 +18,11 @@
     <section class="px-card">
         <div class="px-grid-2">
             {% for campo in form %}
-            {% if campo.name in "modelo condicion num_moldes piezas_tandada tiempo_min gramaje_g" %}
+            {% if campo.name in "numero modelo condicion num_moldes piezas_tandada tiempo_min gramaje_g" %}
             <div>
                 <label class="px-label" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
                 {{ campo }}
+                {% if campo.help_text %}<div class="px-mini">{{ campo.help_text }}</div>{% endif %}
                 {% for e in campo.errors %}<div class="px-error">{{ e }}</div>{% endfor %}
             </div>
             {% endif %}
@@ -39,7 +40,7 @@
     <section class="px-card">
         <h2 class="px-card-titulo">Fotos («Más info»)</h2>
         <div class="px-grid-2 es-fotos">
-            {% for campo in form %}{% if campo.name == "foto_molde" or campo.name == "foto_pieza" %}
+            {% for campo in form %}{% if campo.name == "foto_molde" or campo.name == "foto_individual" or campo.name == "foto_pieza" %}
             <div>
                 <label class="px-label" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
                 {% if campo.value %}<img src="{{ campo.value.url }}" alt="{{ campo.label }}" style="width:100%;height:110px;object-fit:cover;border-radius:10px;margin-bottom:6px">{% endif %}

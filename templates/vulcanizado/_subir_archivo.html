@@ -1,0 +1,8 @@
+{# Botón que sube el archivo en cuanto se elige (Catálogo de moldes: Importar Excel y Fotos en ZIP) #}
+<form method="post" action="{{ accion }}" enctype="multipart/form-data">
+    {% csrf_token %}
+    <label class="px-btn es-borde es-chico" style="position:relative;margin:0">
+        <i class="bi {{ icono }}"></i> {{ texto }}
+        <input type="file" name="{{ nombre }}" accept="{{ acepta }}" style="position:absolute;inset:0;opacity:0;cursor:pointer" onchange="this.form.submit()" aria-label="{{ ayuda }}">
+    </label>
+</form>

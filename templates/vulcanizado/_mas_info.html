@@ -2,6 +2,7 @@
 <div class="px-fotos" style="margin-top:8px">
     {% if m.foto_molde %}<a href="{{ m.foto_molde.url }}" target="_blank" rel="noopener" class="px-foto es-oscura" style="padding:4px"><img src="{{ m.foto_molde.url }}" alt="Foto del molde {{ m.modelo }}" class="px-miniatura"><span>Foto del molde</span></a>
     {% else %}<div class="px-foto es-oscura"><i class="bi bi-camera"></i><span>Sin foto del molde</span></div>{% endif %}
+    {% if m.foto_individual %}<a href="{{ m.foto_individual.url }}" target="_blank" rel="noopener" class="px-foto es-oscura" style="padding:4px"><img src="{{ m.foto_individual.url }}" alt="Foto del molde individual {{ m.modelo }}" class="px-miniatura"><span>Molde individual</span></a>{% endif %}
     {% if m.foto_pieza %}<a href="{{ m.foto_pieza.url }}" target="_blank" rel="noopener" class="px-foto es-oscura" style="padding:4px"><img src="{{ m.foto_pieza.url }}" alt="Foto de la pieza final {{ m.modelo }}" class="px-miniatura"><span>Foto de la pieza final</span></a>
     {% else %}<div class="px-foto es-oscura"><i class="bi bi-camera"></i><span>Sin foto de la pieza final</span></div>{% endif %}
 </div>
