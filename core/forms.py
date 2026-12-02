@@ -40,14 +40,55 @@ class MaquinaForm(forms.ModelForm):
 
 
 class OperacionMadreForm(forms.ModelForm):
+    """
+    Nueva o Editar operación madre con sus máquinas posibles en orden (Control 02-dic, 26).
+    La 1 es la preferida y sale ya puesta en «Cargar ruta». Cada puesto es una máquina o un tipo
+    (cualquier máquina de ese tipo). Se guarda como «A / B / C» en tipo_maquina.
+    """
+
+    PUESTOS = 5
+
     class Meta:
         model = OperacionMadre
-        fields = ["nombre", "tipo_maquina", "activa"]
+        fields = ["nombre", "activa"]
         widgets = {
             "nombre": forms.TextInput(attrs={"class": "form-control", "placeholder": "Ej. Cortar en sierra cinta"}),
-            "tipo_maquina": forms.TextInput(attrs={"class": "form-control", "placeholder": "Ej. Sierra cinta / Manual"}),
             "activa": forms.CheckboxInput(attrs={"class": "form-check-input"}),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        maquinas = list(Maquina.objects.filter(activa=True).values_list("nombre", "tipo"))
+        nombres = [nombre for nombre, _ in maquinas]
+        tipos = sorted({tipo.strip() for _, tipo in maquinas if tipo.strip()} - set(nombres))
+        conocidas = {valor.lower(): valor for valor in tipos + nombres}
+        actuales = [conocidas.get(t.lower(), t) for t in self.instance.tipos]
+        opciones = [("", "—"), ("Máquinas", [(n, n) for n in nombres])]
+        if tipos:
+            opciones.append(("Cualquiera del tipo", [(t, f"{t} (cualquiera)") for t in tipos]))
+        otras = [t for t in actuales if t.lower() not in conocidas]
+        if otras:  # capturadas antes y que ya no están en Catálogos: no se pierden al guardar
+            opciones.append(("No está en Catálogos", [(t, t) for t in otras]))
+        for i in range(max(self.PUESTOS, len(actuales) + 1)):
+            self.fields[f"maquina_{i + 1}"] = forms.ChoiceField(
+                label="1 · preferida" if i == 0 else str(i + 1), choices=opciones, required=False,
+                initial=actuales[i] if i < len(actuales) else "",
+                widget=forms.Select(attrs={"class": "form-select"}),
+            )
+
+    @property
+    def puestos(self):
+        return [self[nombre] for nombre in self.fields if nombre.startswith("maquina_")]
+
+    def clean(self):
+        datos = super().clean()
+        elegidas = []
+        for campo in self.puestos:
+            valor = datos.get(campo.name)
+            if valor and valor not in elegidas:
+                elegidas.append(valor)
+        self.instance.tipo_maquina = " / ".join(elegidas)
+        return datos
 
 
 class OperacionDetalladaForm(forms.ModelForm):

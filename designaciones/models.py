@@ -100,7 +100,8 @@ class Maquina(models.Model):
 
 class OperacionMadre(models.Model):
     nombre = models.CharField(max_length=150, unique=True, verbose_name="Operación madre")
-    tipo_maquina = models.CharField(max_length=100, blank=True, verbose_name="Tipo de máquina sugerida")
+    # Máquinas posibles en orden, «A / B / C»: la primera es la preferida (Control 02-dic, 26)
+    tipo_maquina = models.CharField(max_length=300, blank=True, verbose_name="Máquinas posibles (en orden)")
     activa = models.BooleanField(default=True, verbose_name="Activa")
 
     class Meta:

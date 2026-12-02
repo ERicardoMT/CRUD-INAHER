@@ -2,11 +2,12 @@ from datetime import timedelta
 
 from django.utils import timezone
 from django.contrib import messages
-from django.http import Http404, JsonResponse
+from django.contrib.auth.decorators import permission_required
+from django.http import Http404, HttpResponse, JsonResponse
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.shortcuts import render, redirect, get_object_or_404
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_http_methods, require_POST
 
 from pedidos.models import Pedido
 from designaciones.models import Operario, Maquina, OperacionMadre, OperacionDetallada
@@ -114,7 +115,6 @@ def catalogos_config(request):
         },
         "form_operario": OperarioForm(),
         "form_maquina": MaquinaForm(),
-        "form_madre": OperacionMadreForm(),
         "form_detallada": OperacionDetalladaForm(),
         "form_config": ConfiguracionForm(instance=Configuracion.actual()),
         "tarifas_operarios": operarios.filter(activo=True),
@@ -131,8 +131,6 @@ def guardar_catalogo(request, tipo):
         return redirect("core:usuarios")
     if tipo == "maquina":
         form = MaquinaForm(request.POST)
-    elif tipo == "madre":
-        form = OperacionMadreForm(request.POST)
     elif tipo == "detallada":
         form = OperacionDetalladaForm(request.POST)
     else:
@@ -147,6 +145,19 @@ def guardar_catalogo(request, tipo):
     else:
         messages.error(request, "Hubo un error al guardar. Revisa que el nombre no esté duplicado.")
     return redirect("core:catalogos")
+
+@permission_required("designaciones.change_pasoruta", raise_exception=True)
+@require_http_methods(["GET", "POST"])
+def madre(request, pk=None):
+    """Nueva o Editar operación madre con sus máquinas posibles en orden (Control 02-dic, 26)."""
+    instancia = get_object_or_404(OperacionMadre, pk=pk) if pk else None
+    form = OperacionMadreForm(request.POST or None, instance=instancia)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, f"«{form.instance.nombre}» guardada: {form.instance.tipo_maquina or 'sin máquinas'}.")
+        return HttpResponse(status=204)
+    return render(request, "core/ventana_madre.html", {"form": form},
+                  status=400 if request.method == "POST" else 200)
 
 @require_POST
 def eliminar_catalogo(request, tipo, pk):

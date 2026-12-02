@@ -20,6 +20,8 @@ urlpatterns = [
     path("salir/", auth_views.LogoutView.as_view(), name="salir"),
     path("catalogos/", views.catalogos_config, name="catalogos"),
     path("catalogos/configuracion/", views.guardar_configuracion, name="guardar_configuracion"),
+    path("catalogos/madre/nueva/", views.madre, name="madre_nueva"),
+    path("catalogos/madre/<int:pk>/", views.madre, name="madre"),
     path("catalogos/<str:tipo>/guardar/", views.guardar_catalogo, name="guardar_catalogo"),
     path("catalogos/<str:tipo>/<int:pk>/eliminar/", views.eliminar_catalogo, name="eliminar_catalogo"),
     # Catálogos › Rutas de producción (editor propio)

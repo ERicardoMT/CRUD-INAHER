@@ -112,6 +112,72 @@ class EditorRutasTests(TestCase):
         self.assertEqual(orden_actual()[-1], (4, "Operación final"))
 
 
+class MaquinasPosiblesTests(TestCase):
+    """Control 02-dic, 26: máquinas posibles por operación madre, editables y leídas por «Cargar ruta»."""
+
+    def setUp(self):
+        self.admin = User.objects.create_superuser("marcos", "m@inaher.mx", CLAVE)
+        self.client.force_login(self.admin)
+        for nombre, tipo in [("Taladro fresador", "Taladro fresador"), ("Fresadora", "Fresadora"),
+                             ("Taladro de banco (alta velocidad)", "Taladro de banco"),
+                             ("Torno convencional", "Torno convencional")]:
+            Maquina.objects.create(nombre=nombre, tipo=tipo)
+        self.madre = OperacionMadre.objects.create(nombre="Barrenar base")
+
+    def madre_en_api(self):
+        datos = self.client.get(reverse("designaciones:api_catalogo_rutas")).json()
+        return next(m["tipos"] for m in datos["madres"] if m["madre"] == "Barrenar base"), datos["maquinas"]
+
+    def test_editar_en_orden_y_cargar_ruta_lo_lee(self):
+        url = reverse("core:madre", args=[self.madre.pk])
+        self.assertContains(self.client.get(url), "1 · preferida")
+        r = self.client.post(url, {
+            "nombre": "Barrenar base", "activa": "on", "maquina_1": "Taladro fresador",
+            "maquina_2": "Taladro de banco (alta velocidad)", "maquina_3": "Fresadora",
+            "maquina_4": "Fresadora", "maquina_5": "Torno convencional",
+        })
+        self.assertEqual(r.status_code, 204)
+        self.madre.refresh_from_db()
+        esperado = "Taladro fresador / Taladro de banco (alta velocidad) / Fresadora / Torno convencional"
+        self.assertEqual(self.madre.tipo_maquina, esperado)  # la repetida no cuenta dos veces
+        tipos, maquinas = self.madre_en_api()
+        self.assertEqual(tipos, esperado)
+        self.assertIn({"maquina": "Fresadora", "tipo": "Fresadora"}, maquinas)
+
+    def test_maquina_nueva_en_catalogos_sale_en_cargar_ruta(self):
+        Maquina.objects.create(nombre="Esmeril de banco", tipo="Esmeril")
+        self.client.post(reverse("core:madre_nueva"), {"nombre": "Pulir charola inox", "activa": "on",
+                                                       "maquina_1": "Esmeril de banco"})
+        datos = self.client.get(reverse("designaciones:api_catalogo_rutas")).json()
+        self.assertIn({"madre": "Pulir charola inox", "tipos": "Esmeril de banco"}, datos["madres"])
+        self.assertIn({"maquina": "Esmeril de banco", "tipo": "Esmeril"}, datos["maquinas"])
+
+    def test_pestana_maquinas_y_alta_activa(self):
+        r = self.client.get(reverse("core:catalogos"))
+        self.assertContains(r, 'data-bs-target="#tab-maquinas"')
+        self.assertContains(r, 'id="id_activa" checked')  # Nueva Máquina viene marcada como activa
+        self.client.post(reverse("core:guardar_catalogo", args=["maquina"]),
+                         {"nombre": "Esmeril de banco", "tipo": "Esmeril", "activa": "on"})
+        self.assertTrue(Maquina.objects.get(nombre="Esmeril de banco").activa)
+
+    def test_lo_capturado_antes_se_respeta(self):
+        self.madre.tipo_maquina = "taladro fresador/Taladro de banco"
+        self.madre.save()
+        r = self.client.get(reverse("core:madre", args=[self.madre.pk]))
+        self.assertContains(r, '<option value="Taladro fresador" selected>')
+        self.assertContains(r, '<option value="Taladro de banco" selected>')
+        self.assertEqual(self.madre_en_api()[0], "Taladro fresador / Taladro de banco")
+
+    def test_sin_permiso_no_edita(self):
+        captura = User.objects.create_user("denisse", password=CLAVE)
+        asignar_rol(captura, CAPTURA)
+        self.client.force_login(captura)
+        r = self.client.post(reverse("core:madre", args=[self.madre.pk]), {"nombre": "X", "maquina_1": "Fresadora"})
+        self.assertEqual(r.status_code, 403)
+        self.madre.refresh_from_db()
+        self.assertEqual(self.madre.tipo_maquina, "")
+
+
 class ControlesCompactosTests(TestCase):
     def setUp(self):
         self.admin = User.objects.create_superuser("verificador", "v@inaher.mx", CLAVE)

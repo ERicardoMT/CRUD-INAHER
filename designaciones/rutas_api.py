@@ -7,7 +7,7 @@ from django.conf import settings
 from django.http import JsonResponse
 from django.views.decorators.http import require_GET
 
-from .models import FamiliaRuta, PasoRuta
+from .models import FamiliaRuta, Maquina, OperacionMadre, PasoRuta
 
 
 @require_GET
@@ -15,8 +15,8 @@ def catalogo_rutas(request):
     """
     Entrega al motor las rutas administrables.
 
-    Conserva madres, máquinas, operaciones y demás configuración
-    del JSON original. Las familias y sus pasos se leen de SQLite.
+    Conserva operaciones y demás configuración del JSON original.
+    Las familias, sus pasos y las máquinas posibles se leen de SQLite.
     """
 
     archivo = (
@@ -83,6 +83,8 @@ def catalogo_rutas(request):
             for paso in pasos
         ]
 
+    _maquinas_de_catalogos(datos)
+
     respuesta = JsonResponse(
         datos,
         json_dumps_params={"ensure_ascii": False},
@@ -93,3 +95,30 @@ def catalogo_rutas(request):
     respuesta["Cache-Control"] = "no-store, max-age=0"
 
     return respuesta
+
+
+def _maquinas_de_catalogos(datos):
+    """
+    Máquinas y máquinas posibles de cada operación madre: las de Catálogos, no las del
+    archivo fijo del 23-nov (Control 02-dic, 26). Lo que se cambie en Catálogos sale en
+    la siguiente ruta que se cargue. Una madre sin máquinas en Catálogos conserva las del archivo.
+    """
+    maquinas = list(Maquina.objects.filter(activa=True))
+    if maquinas:
+        # Mismo orden de antes en la lista de «Cargar ruta»; las nuevas de Catálogos, al final
+        orden = {m["maquina"]: i for i, m in enumerate(datos.get("maquinas", []))}
+        maquinas.sort(key=lambda m: orden.get(m.nombre, len(orden)))
+        datos["maquinas"] = [{"maquina": m.nombre, "tipo": m.tipo.strip()} for m in maquinas]
+
+    # El motor compara exacto: «taladro fresador» se escribe como la máquina o el tipo de Catálogos
+    nombres = {m.tipo.strip().lower(): m.tipo.strip() for m in maquinas if m.tipo.strip()}
+    nombres.update({m.nombre.lower(): m.nombre for m in maquinas})
+    posibles = {
+        madre.nombre: " / ".join(nombres.get(t.lower(), t) for t in madre.tipos)
+        for madre in OperacionMadre.objects.filter(activa=True)
+        if madre.tipos
+    }
+    madres = datos.get("madres", [])
+    for madre in madres:
+        madre["tipos"] = posibles.pop(madre["madre"], madre["tipos"])
+    datos["madres"] = madres + [{"madre": nombre, "tipos": tipos} for nombre, tipos in posibles.items()]
