@@ -1,6 +1,8 @@
 {% extends "base.html" %}
 {% load static %}
-{# Pantallas de celular (Envíos y Vulcanizado): sin barra lateral, como «Mi lista de hoy». #}
+{# Envíos y Vulcanizado.
+   Personal de piso: pantalla de celular, sin barra lateral (como «Mi lista de hoy»).
+   Oficina: dentro del sistema, con barra lateral y el mismo diseño del proyecto. #}
 
 {% block extra_css %}
 <meta name="theme-color" content="#203D6B">
@@ -8,15 +10,17 @@
 {% endblock %}
 
 {% block pagina %}
+{% if es_de_piso %}{% block content %}
 <div class="px-app{% block clase_app %}{% endblock %}">
     {% block encabezado %}{% endblock %}
-    {% if messages %}
+    {% if es_de_piso and messages %}
     <div class="px-mensajes" role="status">
         {% for m in messages %}<div class="px-mensaje{% if m.tags == 'error' %} es-error{% endif %}">{{ m }}</div>{% endfor %}
     </div>
     {% endif %}
     {% block cuerpo %}{% endblock %}
 </div>
+{% endblock %}{% else %}{{ block.super }}{% endif %}
 {% block fuera %}{% endblock %}
 {% endblock %}
 

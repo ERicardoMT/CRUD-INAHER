@@ -22,7 +22,7 @@
 {% endblock %}
 
 {% block cuerpo %}
-<form method="post" class="px-cuerpo" id="formPlan">
+<form method="post" class="px-cuerpo px-plan" id="formPlan">
     {% csrf_token %}
     <input type="hidden" name="fecha" value="{{ fecha|date:'Y-m-d' }}">
 

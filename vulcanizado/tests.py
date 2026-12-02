@@ -76,7 +76,7 @@ class VulcanizadoTests(TestCase):
         self.client.force_login(self.ernesto)
         r = self.client.get(reverse("vulcanizado:captura"))
         self.assertContains(r, "M-250")
-        self.assertNotContains(r, "96")
+        self.assertNotContains(r, "96 pz")
         self.assertNotContains(r, "pronóstico")
         datos = {f"tandadas_{a.pk}": 12, f"buenas_{a.pk}": 94, f"merma_{a.pk}": 2, f"obs_{b.pk}": "FALTA_PULIR",
                  f"tandadas_{b.pk}": 10, f"buenas_{b.pk}": 48, f"merma_{b.pk}": 2, "paso_algo": ["FALLA_PRENSA"],

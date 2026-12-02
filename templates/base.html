@@ -51,25 +51,20 @@
             <div class="sidebar-section-label">OPERACIÓN</div>
 
             <nav class="sidebar-nav">
-                <a
-                    href="{% url 'pedidos:lista' %}"
-                    class="sidebar-link{% if request.resolver_match.namespace == 'pedidos' %} is-active{% endif %}"
-                >
+                <a href="{% url 'pedidos:lista' %}" class="sidebar-link{% if request.resolver_match.namespace == 'pedidos' %} is-active{% endif %}">
                     <i class="bi bi-clipboard-check"></i>
                     <span>Pedidos</span>
+                </a>
+
+                <a href="{% url 'designaciones:hoy' %}" class="sidebar-link{% if request.resolver_match.namespace == 'designaciones' %} is-active{% endif %}">
+                    <i class="bi bi-calendar2-check"></i>
+                    <span>Designación diaria</span>
                 </a>
 
                 {% if user.operario %}
                 <a href="{% url 'mi_lista' %}" class="sidebar-link{% if request.resolver_match.url_name == 'mi_lista' %} is-active{% endif %}">
                     <i class="bi bi-phone"></i>
                     <span>Mi lista de hoy</span>
-                </a>
-                {% endif %}
-
-                {% if perms.envios.puede_enviar %}
-                <a href="{% url 'envios:hoy' %}" class="sidebar-link{% if request.resolver_match.app_name == 'envios' %} is-active{% endif %}">
-                    <i class="bi bi-truck"></i>
-                    <span>Envíos</span>
                 </a>
                 {% endif %}
 
@@ -85,37 +80,27 @@
                 </a>
                 {% endif %}
 
-                <a
-                    href="{% url 'designaciones:hoy' %}"
-                    class="sidebar-link{% if request.resolver_match.namespace == 'designaciones' %} is-active{% endif %}"
-                >
-                    <i class="bi bi-calendar2-check"></i>
-                    <span>Designación diaria</span>
+                {% if perms.envios.puede_enviar %}
+                <a href="{% url 'envios:hoy' %}" class="sidebar-link{% if request.resolver_match.app_name == 'envios' %} is-active{% endif %}">
+                    <i class="bi bi-truck"></i>
+                    <span>Envíos</span>
                 </a>
+                {% endif %}
 
-                <a
-                    href="{% url 'eficiencia:tareas' %}"
-                    class="sidebar-link{% if request.resolver_match.app_name == 'eficiencia' %} is-active{% endif %}"
-                >
+                <a href="{% url 'eficiencia:tareas' %}" class="sidebar-link{% if request.resolver_match.app_name == 'eficiencia' %} is-active{% endif %}">
                     <i class="bi bi-speedometer2"></i>
                     <span>Eficiencia</span>
                 </a>
 
-                    <a
-                        href="{% url 'tiempos:lista' %}"
-                        class="sidebar-link{% if request.resolver_match.namespace == 'tiempos' %} is-active{% endif %}"
-                    >
-                        <i class="bi bi-stopwatch"></i>
-                        <span>Estudio de tiempos</span>
-                    </a>
-                    <a
-                        href="{% url 'lista_trabajo:lista' %}"
-                        class="sidebar-link{% if request.resolver_match.app_name == 'lista_trabajo' %} is-active{% endif %}"
-                    >
-                        <i class="bi bi-list-check"></i>
-                        <span>Por operación</span>
-                    </a>
+                <a href="{% url 'tiempos:lista' %}" class="sidebar-link{% if request.resolver_match.namespace == 'tiempos' %} is-active{% endif %}">
+                    <i class="bi bi-stopwatch"></i>
+                    <span>Estudio de tiempos</span>
+                </a>
 
+                <a href="{% url 'lista_trabajo:lista' %}" class="sidebar-link{% if request.resolver_match.app_name == 'lista_trabajo' %} is-active{% endif %}">
+                    <i class="bi bi-list-check"></i>
+                    <span>Por operación</span>
+                </a>
             </nav>
 
             <div class="sidebar-section-label">ADMINISTRACIÓN</div>

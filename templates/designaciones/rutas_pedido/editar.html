@@ -20,16 +20,16 @@
 <section class="content-card mb-3">
     <div class="content-card-header"><div><h2>{{ grupo.titulo }}</h2><p>{{ grupo.tareas|length }} paso{{ grupo.tareas|length|pluralize }} activo{{ grupo.tareas|length|pluralize }}</p></div></div>
     <div class="table-responsive">
-        <table class="table-designacion tabla-tarjetas align-middle">
+        <table class="table-designacion tabla-tarjetas tabla-celular align-middle">
             <thead><tr><th>Paso</th><th>Operación madre</th><th>Operación detallada</th><th>Estado</th><th>Acciones</th></tr></thead>
             <tbody>
             {% for tarea in grupo.tareas %}
                 <tr class="fila-tarjeta">
-                    <td><span class="badge-paso">{{ tarea.paso }}</span></td>
-                    <td>{{ tarea.operacion_madre.nombre }}</td>
-                    <td>{{ tarea.operacion_detallada.nombre }}</td>
-                    <td>{% if tarea.hecho %}<span class="text-success fw-bold">✓ Completada</span>{% elif tarea.piezas_hechas %}<span class="text-warning">{{ tarea.piezas_hechas }} piezas hechas · protegida</span>{% else %}Pendiente{% endif %}</td>
-                    <td>{% if not tarea.hecho and not tarea.piezas_hechas %}
+                    <td data-label="Paso"><span class="badge-paso">{{ tarea.paso }}</span></td>
+                    <td data-label="Operación madre">{{ tarea.operacion_madre.nombre }}</td>
+                    <td data-label="Operación detallada">{{ tarea.operacion_detallada.nombre }}</td>
+                    <td data-label="Estado">{% if tarea.hecho %}<span class="text-success fw-bold">✓ Completada</span>{% elif tarea.piezas_hechas %}<span class="text-warning">{{ tarea.piezas_hechas }} piezas hechas · protegida</span>{% else %}Pendiente{% endif %}</td>
+                    <td data-label="Acciones">{% if not tarea.hecho and not tarea.piezas_hechas %}
                         <form method="post" class="m-0" onsubmit="return confirm('¿Quitar este paso de la ruta?');">
                             {% csrf_token %}<input type="hidden" name="accion" value="quitar"><input type="hidden" name="tarea_id" value="{{ tarea.pk }}">
                             <button class="btn-outline-danger-custom btn-sm" type="submit">Quitar</button>

@@ -6,6 +6,4 @@
     <form method="post" action="{% url 'core:salir' %}" class="d-inline" onsubmit="return confirm('¿Salir?');">
         {% csrf_token %}<button type="submit" class="px-icono-btn" title="Salir" aria-label="Salir"><i class="bi bi-box-arrow-right"></i></button>
     </form>
-{% else %}
-    <a href="{% url 'core:inicio' %}" class="px-icono-btn" title="Regresar al panel" aria-label="Regresar al panel"><i class="bi bi-grid-1x2"></i></a>
 {% endif %}

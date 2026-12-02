@@ -336,3 +336,58 @@ input[type="file"].px-input::file-selector-button { margin-right: 8px; padding: 
     .px-tab { padding: 6px 9px; font-size: 11.5px; }
     .px-grid-2.es-fotos { grid-template-columns: 1fr; }
 }
+/* Computadora: aprovechar el ancho (en celular no cambia nada) */
+@media (min-width: 992px) {
+    .px-app, .px-hoja { max-width: 1140px; }
+    .px-pie-int { max-width: 1108px; }
+    .px-head { padding: 22px 32px 24px; }
+    .px-cuerpo { padding: 20px 32px; }
+
+    /* Plan del día: Modelo A y Modelo B lado a lado; lo demás a todo lo ancho */
+    .px-plan { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+    .px-plan > * + * { margin-top: 0; }
+    .px-plan > :not(.px-card) { grid-column: 1 / -1; }
+}
+
+/* Monitores anchos más espacio, sin que se estire de más */
+@media (min-width: 1600px) {
+    .px-app, .px-hoja { max-width: 1480px; }
+    .px-pie-int { max-width: 1416px; }
+    body { font-size: 16px; }
+}
+
+/* ===== Oficina: dentro del sistema, con el mismo diseño del proyecto ===== */
+body:has(.app-shell) { background: var(--app-background); font-size: 14px; }
+
+.main-content .px-app { max-width: none; min-height: 0; padding-bottom: 0; background: transparent; }
+.main-content .px-app.con-pie { padding-bottom: 0; }
+
+/* Encabezado como el de Pedidos o Designación: sin franja azul */
+.main-content .px-head { margin-bottom: 20px; padding: 0; background: transparent; color: var(--text-main); }
+.main-content .px-eyebrow { color: var(--inaher-teal); font-size: 10px; letter-spacing: 1.5px; }
+.main-content .px-head h1 { margin: 4px 0 6px; color: var(--inaher-navy); font-size: clamp(25px, 2.4vw, 32px); letter-spacing: -0.7px; }
+.main-content .px-head-sub,
+.main-content .px-head-der { color: var(--text-muted); }
+.main-content .px-pill:not(.es-blanca, .es-siguiente, .es-falta, .es-verde, .es-ambar, .es-teal) { background: #E8EFFA; color: var(--inaher-navy); }
+.main-content .px-pill.es-blanca { background: var(--inaher-navy); color: #FFFFFF; }
+.main-content .px-icono-btn { border-color: var(--border); color: var(--inaher-navy); }
+.main-content .px-icono-btn:hover { background: #F2F7FC; color: var(--inaher-navy); }
+.main-content .px-buscar { border: 1px solid var(--border); }
+
+/* Pestañas (Plan del día, Bitácora…) y Semana / Mes */
+.main-content .px-tabs { gap: 8px; margin-top: 16px; }
+.main-content .px-segmento { gap: 6px; padding: 0; background: transparent; }
+.main-content .px-tab,
+.main-content .px-segmento a { border: 1px solid var(--border); background: var(--surface); color: var(--inaher-navy); font-size: 13px; }
+.main-content .px-tab.es-activa,
+.main-content .px-segmento a.es-activo { border-color: var(--inaher-navy); background: var(--inaher-navy); color: #FFFFFF; }
+
+/* Tarjetas como las content-card del sistema */
+.main-content .px-cuerpo { padding: 0; }
+.main-content .px-card { padding: 18px 20px; border-color: var(--border); border-radius: var(--card-radius); box-shadow: none; }
+.main-content .px-kpi { border: 1px solid var(--border); border-radius: var(--card-radius); }
+.main-content .px-btn { border-radius: 10px; }
+
+/* Pie con botones: dentro del contenido, no encima de la barra lateral */
+.main-content .px-pie { position: sticky; margin-top: 16px; border: 1px solid var(--border); border-radius: var(--card-radius); }
+.main-content .px-pie-int { max-width: none; }
