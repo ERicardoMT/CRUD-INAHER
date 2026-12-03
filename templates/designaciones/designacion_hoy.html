@@ -57,6 +57,14 @@
                 {% else %}
                 <li><span class="dropdown-item-text small text-muted">Tu usuario solo puede ver, buscar y ordenar.</span></li>
                 {% endif %}
+                <li><hr class="dropdown-divider"></li>
+                <li><h6 class="dropdown-header text-uppercase small">Otros días</h6></li>
+                <li>
+                    <a class="dropdown-item d-flex align-items-center gap-2" href="{% url 'archivo:designacion' %}{% if dia_anterior %}?fecha={{ dia_anterior|date:'Y-m-d' }}{% endif %}">
+                        <i class="bi bi-calendar3"></i>
+                        <span>Cambiar día…<small class="d-block text-muted">ver días anteriores (solo consulta)</small></span>
+                    </a>
+                </li>
             </ul>
         </div>
 
@@ -398,7 +406,9 @@
                     <strong>{{ resumen_dia.con_min_real|length }}</strong>
                     <div>tareas con Min real<small>El Min real capturado en Eficiencia se guarda con lo archivado.</small></div>
                 </div>
-                <p class="small text-muted mb-0 mt-2">También se vacían los 2 moldes del día. La jornada siguiente es el {{ siguiente_fecha|date:"l d/m/Y" }}.</p>
+                <p class="small text-muted mb-0 mt-2">También se vacían los 2 moldes del día.
+                    {% if siguiente_fecha == designacion.fecha %}Ya estás en la jornada de mañana: se archiva lo terminado y las tareas se quedan en el mismo día (no se pasan a otros días).
+                    {% else %}Las tareas pasan al {{ siguiente_fecha|date:"l d/m/Y" }}.{% endif %}</p>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn-outline-inaher" data-bs-dismiss="modal">Cancelar</button>

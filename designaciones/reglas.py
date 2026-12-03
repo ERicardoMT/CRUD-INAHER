@@ -60,11 +60,14 @@ def tareas_activas():
 
 
 def siguiente_jornada(actual, hoy=None):
-    """El día que sigue (sin domingo). Si la jornada abierta es de días atrás, hoy."""
+    """
+    El día hábil que sigue a HOY (sin domingo). Si la jornada abierta es de días atrás, hoy.
+    Nunca más allá: dar «Nuevo día» varias veces ya no adelanta las tareas a otros días (Control 03-dic).
+    """
     hoy = hoy or timezone.localdate()
     if actual.fecha < hoy:
         return hoy
-    return Calendario().siguiente_habil(actual.fecha + timedelta(days=1))
+    return Calendario().siguiente_habil(hoy + timedelta(days=1))
 
 
 # ---------------------------------------------------------------- estado y marcas (reglas 3 y 4)

@@ -8,7 +8,7 @@ from datetime import timedelta
 from django.contrib import messages
 from django.core import serializers
 from django.db import transaction
-from django.db.models import Count, Max, Q
+from django.db.models import Count, F, Max, Q
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
@@ -86,6 +86,9 @@ def designacion_hoy(request):
         "form_item": ItemDesignacionForm(),
         "pedidos_ruta": _pedidos_para_ruta(),
         "siguiente_fecha": reglas.siguiente_jornada(jornada),
+        # Opciones › Cambiar día: abre el día anterior (solo consulta) en Archivo › Designación diaria
+        "dia_anterior": DesignacionDia.objects.filter(fecha__lt=jornada.fecha)
+                        .order_by("-fecha").values_list("fecha", flat=True).first(),
         "deshacer": _deshacer_vigente(request),
     })
     return render(request, "designaciones/designacion_hoy.html", datos)
@@ -351,10 +354,23 @@ def _fecha_de(tarea):
     return timezone.localtime(momento).date() if momento else tarea.designacion.fecha
 
 
+def _quitar_copias_viejas(jornada):
+    """
+    Al reabrir una jornada ya cerrada (p. ej. una que se adelantó de más dando «Nuevo día» varias veces),
+    sus tareas sin terminar son copias que ya pasaron a otra jornada: si revivieran, saldrían repetidas.
+    Las que no tienen nada propio se borran; las que tienen Min real o avance se quedan archivadas en ese día.
+    """
+    copias = jornada.items.filter(hecho=False, fecha_cierre__isnull=True, cerrada_al_archivar=False)
+    copias.filter(min_real__isnull=True, piezas_hechas__lte=F("piezas_base")).delete()
+    copias.update(fecha_cierre=jornada.fecha)
+
+
 def cerrar_dia():
     """
     Con ✓: se archivan y salen. Con avance y sin ✓: se archiva lo de hoy y la tarea se queda
     con lo que falta. Sin avance: se quedan igual. Regresa (fecha nueva, archivadas, con avance, sin avance).
+    Las tareas solo pasan al día hábil siguiente a hoy: si la jornada abierta ya es ese día,
+    se cierra en su lugar (se archivan ✓ y avances) sin adelantar la fecha.
     """
     actual = reglas.jornada_activa()
     siguiente = reglas.siguiente_jornada(actual)
@@ -362,13 +378,16 @@ def cerrar_dia():
     archivadas = con_avance = sin_avance = 0
 
     with transaction.atomic():
-        nuevo, _ = DesignacionDia.objects.get_or_create(fecha=siguiente)
+        nuevo, creada = DesignacionDia.objects.get_or_create(fecha=siguiente)
+        en_su_lugar = nuevo.pk == actual.pk
+        if not creada and not en_su_lugar and nuevo.cerrada:
+            _quitar_copias_viejas(nuevo)
         nuevo.cerrada = False
         nuevo.molde_1 = nuevo.molde_2 = ""  # también se vacían los 2 moldes
         nuevo.save()
 
         for t in tareas:
-            if t.designacion_id == nuevo.pk:
+            if t.designacion_id == nuevo.pk and not en_su_lugar:
                 continue
             if t.hecho:
                 t.fecha_cierre, t.cierre = _fecha_de(t), ItemDesignacion.Cierre.CHECK
@@ -396,7 +415,8 @@ def cerrar_dia():
                                       "piezas_base", "minutos", "min_restantes", "hecho"])
                 con_avance += 1
             else:
-                continuacion.save()  # igual: persona, máquina, detalle y cantidad
+                if not en_su_lugar:
+                    continuacion.save()  # igual: persona, máquina, detalle y cantidad
                 sin_avance += 1
 
         DesignacionDia.objects.filter(cerrada=False).exclude(pk=nuevo.pk).update(cerrada=True)

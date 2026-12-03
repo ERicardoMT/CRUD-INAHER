@@ -2736,6 +2736,56 @@ textarea.form-control {
     color: var(--inaher-navy);
 }
 
+/* Archivo: pestañas a la izquierda y el buscador a la derecha, dentro de la tarjeta (como Pedidos y Designación) */
+.archivo-cabecera {
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: 0 16px;
+    padding: 0 16px 0 0;
+}
+
+.archivo-cabecera .archivo-pestanas {
+    align-items: flex-end;
+    border-bottom: 0;
+}
+
+.archivo-cabecera .archivo-buscador {
+    align-self: center;
+    margin: 10px 0;
+}
+
+.content-card:has(.archivo-sugerencias:not([hidden])) { overflow: visible; }
+
+@media (max-width: 760px) {
+    .archivo-cabecera { padding-right: 12px; }
+    .archivo-cabecera .archivo-pestanas { flex: 1 1 100%; }
+    .archivo-cabecera .archivo-buscador { flex: 1 1 100%; width: auto; margin: 4px 0 12px 12px; }
+}
+
+/* Archivo › Designación diaria: navegar de un día a otro */
+.dia-navegar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.dia-navegar .form-control { width: auto; }
+
+.dia-titulo {
+    margin: 0;
+    color: var(--inaher-navy);
+    font-size: 15px;
+    font-weight: 800;
+}
+
+.dia-titulo small {
+    margin-left: 6px;
+    color: var(--text-muted);
+    font-size: 11px;
+    font-weight: 600;
+}
+
 .archivo-filtros {
     display: flex;
     flex-wrap: wrap;

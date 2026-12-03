@@ -253,6 +253,45 @@ class NuevoDiaTests(BaseDesignacion):
         self.assertEqual(archivado.piezas_dia + final.piezas_dia, 20)
         self.assertEqual(archivado.minutos + final.minutos, 41)
 
+    def test_nuevo_dia_varias_veces_no_pasa_de_manana(self):
+        """Control 03-dic: las tareas solo pasan al día siguiente, no a los demás días."""
+        partida = self.p5136.partidas.first()
+        self.tarea(self.cortar, 20, self.p5136, partida, quien=self.noe)
+        manana, *_ = cerrar_dia()
+        self.assertGreater(manana, self.hoy)
+        hecha = next(t for t in reglas.tareas_activas())
+        hecha.poner_check(True)
+        otra = self.tarea(self.carear, 20, self.p5136, partida, paso=2)
+        otra.designacion = DesignacionDia.objects.get(fecha=manana)
+        otra.save()
+
+        otra_vez, archivadas, _, sin_avance = cerrar_dia()
+        self.assertEqual(otra_vez, manana)  # no se adelanta otro día
+        self.assertEqual((archivadas, sin_avance), (1, 1))  # la ✓ se archiva; la otra se queda
+        self.assertEqual(DesignacionDia.objects.filter(cerrada=False).get().fecha, manana)
+        activas = list(reglas.tareas_activas())
+        self.assertEqual([t.pk for t in activas], [otra.pk])  # sin copias repetidas
+
+    def test_jornada_adelantada_de_mas_regresa_a_manana_sin_repetir(self):
+        """Si ya se había adelantado (p. ej. al 15/12), regresa al día siguiente a hoy y no revive copias viejas."""
+        partida = self.p5136.partidas.first()
+        manana = reglas.siguiente_jornada(self.dia)
+        vieja = DesignacionDia.objects.create(fecha=manana, cerrada=True)
+        copia = self.tarea(self.cortar, 20, self.p5136, partida)
+        copia.designacion = vieja
+        copia.save()
+        self.dia.fecha = self.hoy + timedelta(days=12)
+        self.dia.save()
+        tarea = self.tarea(self.cortar, 20, self.p5136, partida)
+
+        siguiente, *_ = cerrar_dia()
+        self.assertEqual(siguiente, manana)
+        activas = list(reglas.tareas_activas())
+        self.assertEqual(len(activas), 1)  # la copia vieja no revive
+        self.assertEqual(activas[0].designacion.fecha, manana)
+        self.assertEqual(activas[0].operacion_detallada_id, tarea.operacion_detallada_id)
+        self.assertFalse(ItemDesignacion.objects.filter(pk=copia.pk).exists())
+
     def test_vacia_moldes(self):
         self.dia.molde_1, self.dia.molde_2 = "M-338", "SPORT"
         self.dia.save()

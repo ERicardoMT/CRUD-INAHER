@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+
+{% block title %}Designación diaria · Archivo | INAHER{% endblock %}
+
+{% block content %}
+{% include "archivo/_encabezado.html" with pestana="designacion" %}
+{% if fecha %}{% include "archivo/_tarjetas.html" %}{% endif %}
+
+<section class="content-card">
+    {% include "archivo/_pestanas.html" with activa="designacion" %}
+
+    {% if fecha %}
+    {# ---------- Un día ---------- #}
+    <div class="archivo-filtros">
+        <div class="dia-navegar">
+            {% if anterior %}<a href="?fecha={{ anterior|date:'Y-m-d' }}" class="btn btn-outline-inaher btn-sm" title="Día anterior"><i class="bi bi-chevron-left"></i> {{ anterior|date:"D d/m" }}</a>{% endif %}
+            <form method="get" class="m-0">
+                <input type="date" name="fecha" value="{{ fecha|date:'Y-m-d' }}" class="form-control form-control-sm" aria-label="Cambiar día" onchange="this.form.submit()">
+            </form>
+            {% if siguiente %}<a href="?fecha={{ siguiente|date:'Y-m-d' }}" class="btn btn-outline-inaher btn-sm" title="Día siguiente">{{ siguiente|date:"D d/m" }} <i class="bi bi-chevron-right"></i></a>{% endif %}
+            <a href="{% url 'archivo:designacion' %}" class="btn btn-outline-inaher btn-sm"><i class="bi bi-calendar3"></i> Todos los días</a>
+        </div>
+        <p class="dia-titulo">{{ fecha|date:"l j \d\e F \d\e Y"|capfirst }}
+            <small>{% if not jornada %}no hubo designación
+                {% elif not jornada.cerrada %}jornada abierta{% if fecha > hoy %} (de un día que aún no llega){% endif %}
+                {% else %}cerrada con Nuevo día{% endif %}</small>
+        </p>
+    </div>
+
+    {% if q %}
+    <p class="archivo-aviso">Tareas de este día con “<strong>{{ q }}</strong>” · <a href="?fecha={{ fecha|date:'Y-m-d' }}">Quitar búsqueda</a></p>
+    {% endif %}
+
+    {% if tareas %}
+    <div class="table-responsive">
+        <table class="table-designacion tabla-pedidos tabla-archivo align-middle" data-tabla="archivo-dia">
+            <thead>
+                <tr>
+                    <th>Quién</th><th># P</th><th class="text-center">Paso</th><th>Producto</th>
+                    <th>Operación madre › detallada</th><th>Máquina</th><th>Detalle</th>
+                    <th class="text-end">Cant</th><th class="text-end">Hechas</th><th class="text-end">Min</th><th>Cómo quedó</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for t in tareas %}
+                <tr class="fila-pedido">
+                    <td data-label="Quién"><div>{{ t.quien.nombre|default:"sin asignar" }}{% if t.quien and not t.quien.activo %}<small class="archivo-sub">(baja)</small>{% endif %}</div></td>
+                    <td data-label="# P">
+                        {% if t.pedido %}<a href="{% url 'pedidos:detalle' t.pedido.pk %}?next={{ request.get_full_path|urlencode }}" class="fw-bold text-primary">{{ t.pedido.numero }}</a>
+                        {% else %}<span class="text-muted">stock</span>{% endif %}
+                    </td>
+                    <td data-label="Paso" class="text-center">{{ t.paso }}</td>
+                    <td data-label="Producto">{{ t.producto_cerrado|default:"—" }}</td>
+                    <td data-label="Operación"><div>{{ t.operacion_madre.nombre }} › {{ t.operacion_detallada.nombre }}</div></td>
+                    <td data-label="Máquina">{{ t.maquina.nombre|default:"—" }}</td>
+                    <td data-label="Detalle"><small class="text-muted">{{ t.detalle|default:"—" }}</small></td>
+                    <td data-label="Cant" class="text-end">{{ t.cantidad }}</td>
+                    <td data-label="Hechas" class="text-end">{% if t.lleva_hechas %}{{ t.hechas }}{% else %}—{% endif %}</td>
+                    <td data-label="Min" class="text-end">{{ t.minutos }}</td>
+                    <td data-label="Cómo quedó">
+                        {% if t.cerrada_al_archivar %}<span class="archivo-chip is-neutral"><i class="bi bi-archive"></i>al archivar</span>
+                        {% elif t.cierre == "AVANCE" %}<span class="archivo-chip is-neutral"><i class="bi bi-hourglass-split"></i>avance · siguió</span>
+                        {% elif t.hecho %}<span class="archivo-chip is-ok"><i class="bi bi-check-lg"></i>{{ t.hecho_por|default:"✓" }}</span>
+                        {% elif jornada.cerrada %}<span class="archivo-chip is-neutral"><i class="bi bi-arrow-right"></i>pasó al día siguiente</span>
+                        {% else %}<span class="archivo-chip is-neutral">pendiente</span>{% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <i class="bi bi-calendar-x"></i>
+        <h3>{% if q %}No hay tareas con “{{ q }}” ese día{% elif jornada %}Ese día no tuvo tareas{% else %}No hubo designación ese día{% endif %}</h3>
+        <p>Usa las flechas o «Todos los días» para ver otro.</p>
+    </div>
+    {% endif %}
+
+    {% else %}
+    {# ---------- Todos los días ---------- #}
+    <form method="get" class="archivo-filtros">
+        {% include "archivo/_rango.html" with etiqueta="Días:" %}
+    </form>
+
+    {% if q %}
+    <p class="archivo-aviso">Días en que aparece “<strong>{{ q }}</strong>” (pedido, persona u operación), sin importar las fechas · <a href="{% url 'archivo:designacion' %}">Quitar búsqueda</a></p>
+    {% elif abierta %}
+    <p class="archivo-aviso">Jornada abierta: <a href="?fecha={{ abierta.fecha|date:'Y-m-d' }}"><strong>{{ abierta.fecha|date:"l d/m/Y"|capfirst }}</strong></a> · se trabaja en <a href="{% url 'designaciones:hoy' %}">Designación de HOY</a>.</p>
+    {% endif %}
+
+    {% if pagina.object_list %}
+    <div class="table-responsive">
+        <table class="table-designacion tabla-pedidos tabla-archivo align-middle" data-tabla="archivo-dias">
+            <thead>
+                <tr>
+                    <th>Día</th><th>Jornada</th><th class="text-end">Tareas</th><th class="text-end">Con ✓</th>
+                    <th class="text-end">Con avance</th><th class="text-end">Sin terminar</th><th class="text-end">Min est</th>
+                    <th><span class="visually-hidden">Ver</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for j in pagina %}
+                <tr class="fila-pedido">
+                    <td data-label="Día"><a href="?fecha={{ j.fecha|date:'Y-m-d' }}" class="fw-bold text-primary">{{ j.fecha|date:"D d/m/Y"|capfirst }}</a></td>
+                    <td data-label="Jornada">
+                        {% if not j.cerrada %}<span class="archivo-chip is-ok">abierta</span>
+                        {% elif j.fecha > hoy %}<span class="archivo-chip is-neutral">adelantada</span>
+                        {% else %}<span class="text-muted small">cerrada</span>{% endif %}
+                    </td>
+                    <td data-label="Tareas" class="text-end"><strong>{{ j.n_tareas }}</strong></td>
+                    <td data-label="Con ✓" class="text-end">{{ j.n_check }}</td>
+                    <td data-label="Con avance" class="text-end">{{ j.n_avance }}</td>
+                    <td data-label="Sin terminar" class="text-end">{{ j.n_pendientes }}</td>
+                    <td data-label="Min est" class="text-end">{{ j.n_minutos }}</td>
+                    <td class="text-end"><a href="?fecha={{ j.fecha|date:'Y-m-d' }}" class="btn btn-outline-inaher btn-sm">Ver día <i class="bi bi-chevron-right"></i></a></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% include "archivo/_paginacion.html" with nombre="días" %}
+    {% else %}
+    <div class="empty-state">
+        <i class="bi bi-calendar3"></i>
+        <h3>No hay días de designación con estos filtros</h3>
+        <p>Prueba con otro rango de fechas o con “Todo”.</p>
+    </div>
+    {% endif %}
+    {% endif %}
+    <p class="archivo-nota">Solo consulta: lo de hoy se trabaja en Designación de HOY. Con ✓ = terminadas ese día; «pasó al día siguiente» = siguió pendiente.</p>
+</section>
+{% endblock %}

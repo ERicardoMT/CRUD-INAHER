@@ -10,7 +10,7 @@ from django.utils import timezone
 from django.utils.dateparse import parse_date
 from django.views.decorators.http import require_http_methods, require_POST
 
-from designaciones.models import ItemDesignacion, Maquina, OperacionMadre, Operario
+from designaciones.models import DesignacionDia, ItemDesignacion, Maquina, OperacionMadre, Operario
 from eficiencia.calculos import COLUMNAS_COSTO, VER_COSTOS, costos_de, poner_costos
 from pedidos.catalogo import modelos_catalogo
 from pedidos.models import Cliente, MovimientoPedido, Pago, PartidaPedido, Pedido, normalizar
@@ -351,6 +351,12 @@ def quitar_pago(request, pk):
 
 # ---------------------------------------------------------------- tareas cerradas
 
+def _buscar_tareas(q):
+    """# pedido, quién u operación (lo comparten Tareas cerradas y Designación diaria)."""
+    return (Q(pedido__numero__icontains=q) | Q(quien__nombre__icontains=q)
+            | Q(operacion_madre__nombre__icontains=q) | Q(operacion_detallada__nombre__icontains=q))
+
+
 def filtrar_tareas(request, hoy):
     """Tareas cerradas (Nuevo día o al archivar). Lo comparten la lista y el Excel."""
     f = {
@@ -370,10 +376,7 @@ def filtrar_tareas(request, hoy):
     if f["hasta"]:
         tareas = tareas.filter(fecha_cierre__lte=f["hasta"])
     if f["q"]:
-        tareas = tareas.filter(
-            Q(pedido__numero__icontains=f["q"]) | Q(quien__nombre__icontains=f["q"])
-            | Q(operacion_madre__nombre__icontains=f["q"]) | Q(operacion_detallada__nombre__icontains=f["q"])
-        )
+        tareas = tareas.filter(_buscar_tareas(f["q"]))
     for campo, clave in (("quien_id", "quien"), ("operacion_madre_id", "madre"), ("maquina_id", "maquina")):
         if f[clave].isdigit():
             tareas = tareas.filter(**{campo: f[clave]})
@@ -464,3 +467,78 @@ def exportar_tareas(request):
         anchos=[12, 16, 10, 7, 32, 28, 34, 22, 8, 9, 15],
         columnas_fecha=(0,),
     )
+
+
+# ---------------------------------------------------------------- designación diaria (cada día tal como quedó)
+
+def rangos_designacion(hoy):
+    """Como los del Archivo, pero sin tope en hoy: la jornada abierta puede ser la de mañana."""
+    return {clave: (nombre, desde, None if hasta == hoy else hasta)
+            for clave, (nombre, desde, hasta) in rangos_archivo(hoy).items()}
+
+
+def _conteos(campo=""):
+    """Tareas, ✓, avance, sin terminar y Min de una jornada: sobre sus tareas (campo="") o por jornada ("items__")."""
+    avance = Q(**{f"{campo}cierre": ItemDesignacion.Cierre.AVANCE})
+    return {
+        "n_tareas": Count(f"{campo}id"),
+        "n_check": Count(f"{campo}id", filter=Q(**{f"{campo}hecho": True}) & ~avance),
+        "n_avance": Count(f"{campo}id", filter=avance),
+        "n_pendientes": Count(f"{campo}id", filter=Q(**{f"{campo}hecho": False})),
+        "n_minutos": Coalesce(Sum(f"{campo}minutos"), 0),
+    }
+
+
+def designacion_diaria(request):
+    """
+    Archivo › Designación diaria (y Designación › Opciones › Cambiar día).
+    Sin fecha: la lista de días. Con ?fecha=: las tareas de ese día como quedaron. Solo consulta.
+    """
+    hoy = timezone.localdate()
+    fecha = _fecha(request.GET.get("fecha"))
+    q = request.GET.get("q", "").strip()[:60]
+    abierta = DesignacionDia.objects.filter(cerrada=False).order_by("-fecha").first()
+    contexto = {"q": q, "fecha": fecha, "abierta": abierta, "hoy": hoy, "consulta": con_parametros(request)}
+
+    if not fecha:
+        rango, desde, hasta = leer_rango(request, hoy, rangos_designacion)
+        jornadas = DesignacionDia.objects.all()
+        if q:  # los días en que aparece ese pedido, persona u operación
+            jornadas = jornadas.filter(pk__in=ItemDesignacion.objects.filter(_buscar_tareas(q)).values("designacion"))
+        else:
+            if desde:
+                jornadas = jornadas.filter(fecha__gte=desde)
+            if hasta:
+                jornadas = jornadas.filter(fecha__lte=hasta)
+        pagina, paginas = _pagina(request, jornadas.annotate(**_conteos("items__")).order_by("-fecha"))
+        return render(request, "archivo/designacion.html", {
+            **contexto, "pagina": pagina, "paginas": paginas, "rango": "" if q else rango, "desde": desde, "hasta": hasta,
+            "rangos": botones_rango(request, hoy, "" if q else rango, rangos_designacion),
+        })
+
+    jornada = DesignacionDia.objects.filter(fecha=fecha).first()
+    tareas = ItemDesignacion.objects.filter(designacion=jornada) if jornada else ItemDesignacion.objects.none()
+    if q:
+        tareas = tareas.filter(_buscar_tareas(q))
+    tareas = tareas.select_related(
+        "quien", "pedido", "partida", "operacion_madre", "operacion_detallada", "maquina",
+    ).order_by(F("quien__nombre").asc(nulls_last=True), "pedido__numero", "paso", "pk")
+    totales = tareas.aggregate(**_conteos())
+    dias = DesignacionDia.objects.values_list("fecha", flat=True)
+    return render(request, "archivo/designacion.html", {
+        **contexto,
+        "jornada": jornada,
+        "tareas": tareas,
+        "anterior": dias.filter(fecha__lt=fecha).order_by("-fecha").first(),
+        "siguiente": dias.filter(fecha__gt=fecha).order_by("fecha").first(),
+        "tarjetas": [
+            {"titulo": "Tareas del día", "valor": totales["n_tareas"], "tono": "blue", "icono": "bi-list-check",
+             "texto": f"{totales['n_pendientes']} sin terminar", "activo": True},
+            {"titulo": "Con ✓", "valor": totales["n_check"], "tono": "green", "icono": "bi-check2-circle",
+             "texto": "terminadas ese día"},
+            {"titulo": "Con avance", "valor": totales["n_avance"], "tono": "amber", "icono": "bi-hourglass-split",
+             "texto": "siguieron al día siguiente"},
+            {"titulo": "Min estándar", "valor": totales["n_minutos"], "tono": "gray", "icono": "bi-stopwatch",
+             "texto": f"{round(totales['n_minutos'] / 60, 1)} h"},
+        ],
+    })

@@ -1,4 +1,25 @@
-<nav class="archivo-pestanas" aria-label="Secciones del archivo">
-    <a href="{% url 'archivo:pedidos' %}"{% if activa == "pedidos" %} class="is-active" aria-current="page"{% endif %}>Pedidos archivados</a>
-    <a href="{% url 'archivo:tareas' %}"{% if activa == "tareas" %} class="is-active" aria-current="page"{% endif %}>Tareas cerradas (Nuevo día)</a>
-</nav>
+{# Pestañas del Archivo y, a la derecha, el buscador de esa pestaña (abajo, como en Pedidos y Designación) #}
+<div class="content-card-header archivo-cabecera">
+    <nav class="archivo-pestanas" aria-label="Secciones del archivo">
+        <a href="{% url 'archivo:pedidos' %}"{% if activa == "pedidos" %} class="is-active" aria-current="page"{% endif %}>Pedidos archivados</a>
+        <a href="{% url 'archivo:designacion' %}"{% if activa == "designacion" %} class="is-active" aria-current="page"{% endif %}>Designación diaria</a>
+        <a href="{% url 'archivo:tareas' %}"{% if activa == "tareas" %} class="is-active" aria-current="page"{% endif %}>Tareas cerradas (Nuevo día)</a>
+    </nav>
+
+    <form method="get" class="archivo-buscador" role="search"
+          action="{% if activa == 'tareas' %}{% url 'archivo:tareas' %}{% elif activa == 'designacion' %}{% url 'archivo:designacion' %}{% else %}{% url 'archivo:pedidos' %}{% endif %}">
+        <i class="bi bi-search" aria-hidden="true"></i>
+        {% if activa == "pedidos" %}
+        <input type="search" name="q" value="{{ q }}" maxlength="60" class="form-control" autocomplete="off"
+               placeholder="# pedido, cotización, OC, cliente, modelo, guía, factura…" aria-label="Buscar en el archivo"
+               data-buscar-url="{% url 'archivo:buscar' %}" aria-controls="archivo-sugerencias">
+        <small>Busca en todo el archivo y en activos, sin importar las fechas</small>
+        <div id="archivo-sugerencias" class="archivo-sugerencias" hidden></div>
+        {% else %}
+        {% if activa == "designacion" and fecha %}<input type="hidden" name="fecha" value="{{ fecha|date:'Y-m-d' }}">{% endif %}
+        <input type="search" name="q" value="{{ q }}" maxlength="60" class="form-control"
+               placeholder="# pedido, operación, quién…" aria-label="Buscar tareas">
+        {% if activa == "designacion" %}<small>{% if fecha %}Busca en las tareas de este día{% else %}Muestra los días en que aparece{% endif %}</small>{% endif %}
+        {% endif %}
+    </form>
+</div>
