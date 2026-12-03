@@ -182,6 +182,7 @@ class ReglasHistoricoTests(PruebaConSesion):
         ficha = self.client.get(reverse("pedidos:imprimir_ficha", args=[pedido.pk]))
         self.assertContains(ficha, "INAHER · Pedido P1")
         self.assertContains(ficha, "REBO 400")
+        self.assertContains(ficha, "size: letter portrait;")
 
 
 
@@ -206,7 +207,7 @@ class ReglasHistoricoTests(PruebaConSesion):
         self.assertContains(respuesta, 'class="partidas-impresas"')
         self.assertContains(respuesta, "table-layout: fixed")
         self.assertContains(respuesta, "<colgroup>")
-        self.assertContains(respuesta, "size: letter landscape")
+        self.assertContains(respuesta, "size: landscape;")
 
         self.assertContains(
             respuesta,

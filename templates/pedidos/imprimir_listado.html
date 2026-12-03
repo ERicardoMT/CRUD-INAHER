@@ -1,5 +1,7 @@
 {% extends "pedidos/_imprimir_base.html" %}
 
+{% block tamano_papel %}{% endblock %}
+
 {% block titulo_doc %}INAHER · {{ titulo }}{% endblock %}
 {% block pie %}{{ titulo }}{% endblock %}
 {% block encabezado %}INAHER · {{ titulo }}{% endblock %}
@@ -18,18 +20,30 @@
     font-size: 10pt;
 }
 
+.listado-contenedor {
+    width: 100%;
+    min-width: 0;
+}
+
 .listado-impreso {
     width: 100%;
+    max-width: 100%;
     table-layout: fixed;
 }
 
 .listado-impreso th,
-.listado-impreso td {
+.listado-impreso td,
+.listado-impreso td * {
     white-space: normal;
     overflow-wrap: anywhere;
     word-break: normal;
-    line-height: 1.3;
-    padding: 5px 6px;
+}
+
+.listado-impreso th,
+.listado-impreso td {
+    padding: 5px 4px;
+    line-height: 1.28;
+    vertical-align: top;
 }
 
 .listado-impreso th {
@@ -43,7 +57,7 @@
 }
 
 .listado-impreso .tag {
-    font-size: 9.5pt;
+    font-size: 9pt;
 }
 
 .listado-impreso tbody tr:nth-child(even) {
@@ -56,17 +70,38 @@
 
 .partida-impresa {
     display: grid;
-    grid-template-columns: 18.52% minmax(0, 1fr);
+    grid-template-columns: minmax(0, 4.5fr) minmax(0, 18.5fr);
+    break-inside: avoid;
 }
 
 .partida-impresa > span {
     min-width: 0;
-    padding: 5px 6px;
-    overflow-wrap: anywhere;
+    padding: 5px 4px;
 }
 
 .partida-impresa + .partida-impresa {
     border-top: 1px solid #DDE3EA;
+}
+
+/* Centrar cantidades sin cambiar sus clases originales. */
+
+.listado-impreso thead th:nth-child(3),
+.listado-impreso .partida-impresa > .num {
+    text-align: center;
+    font-size: 9pt;
+    font-variant-numeric: tabular-nums;
+}
+
+.listado-impreso thead th:nth-child(3) {
+    text-transform: none;
+    white-space: nowrap;
+    padding-inline: .4mm;
+}
+
+.listado-impreso .notas-impresas {
+    white-space: pre-line;
+    font-size: 9.5pt;
+    overflow-wrap: anywhere;
 }
 
 @media screen {
@@ -78,33 +113,57 @@
     .listado-contenedor {
         overflow-x: auto;
     }
+
+    .listado-impreso {
+        min-width: 1000px;
+    }
 }
 
 @media print {
-    .listado-impreso {
+    body {
+        width: 100%;
+        max-width: none;
         min-width: 0;
-        max-width: 100%;
-        print-color-adjust: exact;
-        -webkit-print-color-adjust: exact;
-    }
-
-    .listado-impreso th,
-    .listado-impreso td,
-    .partida-impresa > span {
-        padding: 1.5mm 1mm;
-    }
-
-    .listado-impreso .partidas-impresas {
         padding: 0;
+        margin: 0;
+    }
+
+    .encabezado,
+    .sub {
+        break-after: avoid;
+    }
+
+    .encabezado > * {
+        min-width: 0;
+        overflow-wrap: anywhere;
     }
 
     .listado-contenedor {
         overflow: visible;
     }
 
-    .encabezado,
-    .sub {
-        break-after: avoid;
+    .listado-impreso {
+        min-width: 0;
+        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact;
+    }
+
+    .listado-impreso thead {
+        display: table-header-group;
+    }
+
+    .listado-impreso tr {
+        break-inside: avoid;
+    }
+
+    .listado-impreso th,
+    .listado-impreso td,
+    .partida-impresa > span {
+        padding: 1.2mm .7mm;
+    }
+
+    .listado-impreso .partidas-impresas {
+        padding: 0;
     }
 }
 {% endblock %}
@@ -113,17 +172,18 @@
 <div class="listado-contenedor">
     <table class="listado-impreso">
         <colgroup>
+            <col style="width: 6%">
+            <col style="width: 11%">
+            <col style="width: 4.5%">
+            <col style="width: 18.5%">
             <col style="width: 7%">
-            <col style="width: 12%">
-            <col style="width: 5%">
-            <col style="width: 22%">
-            <col style="width: 8%">
-            <col style="width: 8%">
+            <col style="width: 7%">
             <col style="width: 4%">
-            <col style="width: 9%">
+            <col style="width: 8%">
             <col style="width: 10%">
-            <col style="width: 5.5%">
-            <col style="width: 5.5%">
+            <col style="width: 10%">
+            <col style="width: 5%">
+            <col style="width: 5%">
             <col style="width: 4%">
         </colgroup>
 
@@ -138,6 +198,7 @@
                 <th scope="col" class="num">Días</th>
                 <th scope="col">Estado</th>
                 <th scope="col">Estatus</th>
+                <th scope="col">Notas</th>
                 <th scope="col" class="num">Min. total</th>
                 <th scope="col" class="num">Min. rest.</th>
                 <th scope="col" class="num">% Av.</th>
@@ -197,6 +258,7 @@
                     {% endif %}
                 </td>
 
+                <td class="notas-impresas">{{ p.notas|default:"—" }}</td>
                 <td class="num">{{ p.min_total }}</td>
                 <td class="num">{{ p.min_restante }}</td>
                 <td class="num">{{ p.pct_avance }} %</td>
@@ -204,7 +266,7 @@
 
             {% empty %}
             <tr>
-                <td colspan="12" class="c muted">
+                <td colspan="13" class="c muted">
                     No hay pedidos con este filtro.
                 </td>
             </tr>

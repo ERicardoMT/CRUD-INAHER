@@ -6,7 +6,7 @@
     <title>{% block titulo_doc %}{% endblock %}</title>
     <style>
         @page {
-            size: letter {% block orientacion %}landscape{% endblock %};
+            size: {% block tamano_papel %}letter {% endblock %}{% block orientacion %}landscape{% endblock %};
             margin: 14mm 12mm 16mm;
             @bottom-left {
                 content: "INAHER · {% block pie %}{% endblock %} · Impreso {{ ahora|date:'d/m/Y H:i' }}";
