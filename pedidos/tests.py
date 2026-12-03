@@ -184,6 +184,49 @@ class ReglasHistoricoTests(PruebaConSesion):
         self.assertContains(ficha, "REBO 400")
 
 
+
+    def test_impresion_listado_con_varias_partidas(self):
+        pedido = self.crear_pedido("IMP-1")
+
+        PartidaPedido.objects.create(
+            pedido=pedido,
+            cantidad=12,
+            descripcion="MT-3 inoxidable con descripcion extensa",
+        )
+
+        pedido.actualizar_resumen()
+
+        respuesta = self.client.get(
+            reverse("pedidos:imprimir_listado"),
+            {"ver": "activos"},
+        )
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, 'class="listado-impreso"')
+        self.assertContains(respuesta, 'class="partidas-impresas"')
+        self.assertContains(respuesta, "table-layout: fixed")
+        self.assertContains(respuesta, "<colgroup>")
+        self.assertContains(respuesta, "size: letter landscape")
+
+        self.assertContains(
+            respuesta,
+            '<div class="partida-impresa">'
+            '<span class="num">4</span>'
+            '<span>REBO 400</span>'
+            '</div>',
+            html=True,
+        )
+
+        self.assertContains(
+            respuesta,
+            '<div class="partida-impresa">'
+            '<span class="num">12</span>'
+            '<span>MT-3 inoxidable con descripcion extensa</span>'
+            '</div>',
+            html=True,
+        )
+
+
 class ReglasEstatusTests(PruebaConSesion):
     """Reglas de estatus (lista), DETENIDO (bandera), estado por fecha y avance."""
 
