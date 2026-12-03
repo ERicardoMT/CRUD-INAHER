@@ -40,6 +40,8 @@ TARJETAS = [
      "tono": "amber", "texto": "Compromiso del día"},
     {"clave": "detenidos", "titulo": "Detenidos", "emoji": "⛔", "icono": "bi-pause-circle",
      "tono": "gray", "texto": "Requieren atención"},
+    {"clave": "entregados", "titulo": "Enviados", "emoji": "🚚", "icono": "bi-truck",
+     "tono": "green", "texto": "Ya salieron"},
 ]
 
 # Selector "Mostrar" del listado
@@ -646,10 +648,7 @@ def eliminar_entrega(request, pk):
     entrega = get_object_or_404(Entrega.objects.select_related("pedido"), pk=pk)
     pedido = entrega.pedido
     with transaction.atomic():
-        MovimientoPedido.registrar(pedido, MovimientoPedido.Accion.ENTREGA_QUITADA, quien_hace(request), entrega)
-        entrega.acuse.delete(save=False)
-        entrega.delete()
-        pedido.actualizar_por_entregas()
+        entrega.quitar(quien_hace(request))
     messages.info(request, f"Se quitó la entrega de {entrega.cantidad} pzas del pedido {pedido.numero}.")
     return redirect("pedidos:registrar_entrega", pk=pedido.pk)
 

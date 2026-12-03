@@ -1,23 +1,38 @@
 """Módulo Envíos · pantallas 1 a 5 (la 6, permisos, está en Configuración › Usuarios)."""
 from datetime import timedelta
+from functools import wraps
 
 from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import permission_required
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from core.acceso import ENVIAR, es_de_piso
-from core.roles import nombre_de
+from core.roles import ADMIN_RUTAS, nombre_de, puede
 from pedidos.models import Pedido, max_5mb, normalizar
 
 from . import servicios
 from .models import Envio, FotoEnvio
 
 puede_enviar = permission_required(ENVIAR, raise_exception=True)
+
+
+def es_admin(user):
+    """Rol Administrador (o superusuario): corrige, regresa o elimina envíos ya cerrados."""
+    return puede(user, ADMIN_RUTAS)
+
+
+def solo_admin(vista):
+    @wraps(vista)
+    def envuelta(request, *args, **kwargs):
+        if not es_admin(request.user):
+            raise PermissionDenied
+        return vista(request, *args, **kwargs)
+    return envuelta
 
 
 class EnvioForm(forms.ModelForm):
@@ -58,18 +73,36 @@ def _fotos(envio):
 
 @puede_enviar
 def hoy(request):
+    """Los cuadros de arriba (por salir · ya salieron · sin foto) filtran la lista; otro toque la muestra completa."""
     pendientes = servicios.pendientes_de_hoy()
     salieron = [servicios.fila_historial(e) for e in servicios.salieron_hoy()]
+    sin_foto = ([f for f in pendientes if f["fotos_faltan"]], [f for f in salieron if not f["fotos"]])
+    listas = {
+        "": (pendientes, salieron),
+        "por_salir": (pendientes, []),
+        "salieron": ([], salieron),
+        "sin_foto": sin_foto,
+    }
+    ver = request.GET.get("ver", "")
+    ver = ver if ver in listas else ""
+    n_sin_foto = len(sin_foto[0]) + len(sin_foto[1])
+    kpis = [
+        {"clave": "por_salir", "valor": len(pendientes), "texto": "por salir", "tono": "",
+         "vacio": "No hay pedidos por salir."},
+        {"clave": "salieron", "valor": len(salieron), "texto": "ya salieron", "tono": "es-verde",
+         "vacio": "Hoy todavía no sale ningún pedido."},
+        {"clave": "sin_foto", "valor": n_sin_foto, "texto": "sin foto", "tono": "es-rojo" if n_sin_foto else "",
+         "vacio": "Todos los envíos de hoy tienen foto."},
+    ]
+    mostrar_pendientes, mostrar_salieron = listas[ver]
     return render(request, "envios/hoy.html", {
         "hoy": timezone.localdate(),
         "cortes": servicios.horas_de_corte(),
-        "pendientes": pendientes,
-        "salieron": salieron,
-        "conteo": {
-            "por_salir": len(pendientes),
-            "salieron": len(salieron),
-            "sin_foto": sum(1 for f in pendientes if f["fotos_faltan"]) + sum(1 for f in salieron if not f["fotos"]),
-        },
+        "pendientes": mostrar_pendientes,
+        "salieron": mostrar_salieron,
+        "kpis": kpis,
+        "ver": ver,
+        "filtro": next((k for k in kpis if k["clave"] == ver), None),
     })
 
 
@@ -119,8 +152,10 @@ def ficha(request, pk):
     form = EnvioForm(datos, instance=envio)
     empaque = servicios.empaque_de(pedido)
     quien = nombre_de(request.user)
+    admin = es_admin(request.user)
+    editable = not envio.cerrado or admin  # ya enviado: solo el administrador corrige datos y fotos
 
-    if request.method == "POST" and not envio.cerrado:
+    if request.method == "POST" and editable:
         error_foto = False
         for t in envio.fotos_requeridas:
             archivo = request.FILES.get(f"foto_{t}")
@@ -131,14 +166,21 @@ def ficha(request, pk):
                 except (ValidationError, OSError, ValueError) as e:
                     error_foto = True
                     messages.error(request, f"No se pudo guardar la foto: {getattr(e, 'messages', [e])[0]}")
-        if form.is_valid():
+        if form.is_valid() and envio.cerrado:
+            faltan = envio.datos_faltan()  # con lo que se acaba de escribir
+            if faltan:  # se queda en la ficha con lo que escribió
+                messages.error(request, f"No se guardó: falta {', '.join(faltan)}.")
+            else:
+                form.save()
+                envio.pasar_guia_a_la_entrega()  # la corrección también se ve en la ficha del pedido
+                messages.success(request, "Cambios guardados.")
+                return redirect("envios:ficha", pk=envio.pk)
+        elif form.is_valid():
             form.save()
             if request.POST.get("accion") == "enviar" and not error_foto:
                 envio.refresh_from_db()
                 faltan = envio.datos_faltan()
-                if empaque["bloquea"]:
-                    messages.error(request, "Primero se palomea la tarea de empaque en la designación.")
-                elif faltan or envio.fotos_faltan:
+                if faltan or envio.fotos_faltan:
                     partes = ([f"falta {', '.join(faltan)}"] if faltan else []) + (
                         [f"faltan {len(envio.fotos_faltan)} foto(s)"] if envio.fotos_faltan else [])
                     messages.error(request, "No se puede marcar: " + " y ".join(partes) + ".")
@@ -158,10 +200,11 @@ def ficha(request, pk):
         "pedido": pedido,
         "form": form,
         "fotos": _fotos(envio),
-        "empaque": empaque,
+        "es_admin": admin,
+        "editable": editable,
         "faltan_fotos": faltan_fotos,
         "faltan_datos": faltan_datos,
-        "puede_cerrar": not faltan_fotos and not faltan_datos and not empaque["bloquea"],
+        "puede_cerrar": not faltan_fotos and not faltan_datos,
         "pasos": [{"clave": c, "nombre": ("Entregado" if c == servicios.ENVIADO and envio.tipo == Envio.Tipo.LOCAL else n),
                    "hecho": orden.index(c) <= orden.index(paso), "actual": c == paso} for c, n in servicios.PASOS],
         "paqueterias": Envio.Paqueteria.choices,
@@ -172,14 +215,51 @@ def ficha(request, pk):
 @require_POST
 @puede_enviar
 def quitar_foto(request, pk, tipo):
-    """Eliminar una foto mal tomada: administradores y quien puede enviar, mientras el envío siga abierto."""
+    """Eliminar una foto mal tomada: quien puede enviar, mientras el envío siga abierto; ya enviado, solo el administrador."""
     envio = get_object_or_404(Envio, pk=pk)
-    if envio.cerrado:
-        messages.error(request, "El envío ya se cerró: sus fotos ya no se pueden eliminar.")
+    if envio.cerrado and not es_admin(request.user):
+        messages.error(request, "El envío ya se cerró: sus fotos solo las corrige el administrador.")
     elif servicios.quitar_foto(envio, tipo):
         hacer = "entregar" if envio.tipo == Envio.Tipo.LOCAL else "enviar"
-        messages.info(request, f"Foto eliminada. Tómala otra vez para poder {hacer}.")
+        messages.info(request, "Foto eliminada." if envio.cerrado else f"Foto eliminada. Tómala otra vez para poder {hacer}.")
     return redirect("envios:ficha", pk=envio.pk)
+
+
+def _pedido_archivado(request, envio):
+    if envio.pedido.archivado:
+        messages.error(request, f"El pedido {envio.pedido.numero} ya está archivado: desarchívalo primero.")
+        return True
+    return False
+
+
+@require_POST
+@puede_enviar
+@solo_admin
+def regresar(request, pk):
+    """Administrador: el envío ya cerrado vuelve a «Por enviar hoy» (se quita su entrega)."""
+    envio = get_object_or_404(Envio.objects.select_related("pedido"), pk=pk)
+    if not envio.cerrado or _pedido_archivado(request, envio):
+        return redirect("envios:ficha", pk=envio.pk)
+    if envio.pedido.envios.filter(cerrado_en__isnull=True).exists():
+        messages.error(request, f"El pedido {envio.pedido.numero} ya tiene otro envío abierto: termina o elimina ese primero.")
+        return redirect("envios:ficha", pk=envio.pk)
+    servicios.regresar(envio, nombre_de(request.user))
+    messages.success(request, f"Pedido {envio.pedido.numero} regresado a «Por enviar». Sus datos y fotos se conservan.")
+    return redirect("envios:ficha", pk=envio.pk)
+
+
+@require_POST
+@puede_enviar
+@solo_admin
+def eliminar(request, pk):
+    """Administrador: borra el envío y sus fotos; si ya había salido, el pedido vuelve a quedar sin entregar."""
+    envio = get_object_or_404(Envio.objects.select_related("pedido"), pk=pk)
+    if envio.cerrado and _pedido_archivado(request, envio):
+        return redirect("envios:ficha", pk=envio.pk)
+    numero = envio.pedido.numero
+    servicios.eliminar(envio, nombre_de(request.user))
+    messages.success(request, f"Envío del pedido {numero} eliminado.")
+    return redirect("envios:hoy")
 
 
 # ---------------------------------------------------------------- 5 · Historial

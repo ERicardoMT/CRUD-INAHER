@@ -72,7 +72,7 @@ class EnviosTests(TestCase):
         r = self.client.get(reverse("envios:hoy"))
         self.assertContains(r, "Por enviar hoy")
         self.assertContains(r, "#5170")
-        self.assertContains(r, "Tarea de empaque sin palomear")
+        self.assertContains(r, "Empaque sin palomear")
         self.assertRedirects(self.client.get(reverse("pedidos:lista")), reverse("mi_lista"))
 
     def test_al_palomear_el_empaque_sale_empacado_con_quien(self):
@@ -103,11 +103,15 @@ class EnviosTests(TestCase):
         self.assertEqual(envio.entrega.guia, "PX77410093")  # la misma guía de «Enviado» en la ficha
         self.assertEqual(envio.entrega.paqueteria, "PAQUETEXPRESS")
 
-    def test_sin_palomear_el_empaque_no_se_envia(self):
+    def test_sin_palomear_el_empaque_si_se_envia_y_la_tarea_se_palomea_sola(self):
+        """Control 03-dic: Noé envía sin esperar la ✓ de Empaquetar del administrador."""
         envio = self.abrir()
         self.client.post(reverse("envios:ficha", args=[envio.pk]), {
             "accion": "enviar", "paqueteria": "ESTAFETA", "guia": "123", "foto_PRODUCTO": foto(), "foto_CAJA": foto()})
-        self.assertFalse(Envio.objects.get(pk=envio.pk).cerrado)
+        self.assertTrue(Envio.objects.get(pk=envio.pk).cerrado)
+        self.tarea.refresh_from_db()
+        self.assertTrue(self.tarea.hecho)
+        self.assertEqual(self.tarea.hecho_por, "Noé")
 
     def test_local_tres_fotos_y_quien_recoge(self):
         self.tarea.poner_check(True, "Ángel")

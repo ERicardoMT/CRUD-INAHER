@@ -1262,6 +1262,24 @@ textarea.form-control {
     }
 }
 
+/* 5 tarjetas (Pedidos): 5 en fila; tableta 3 + 2 a lo ancho; celular 2 + 2 + 1 a lo ancho. */
+.stats-grid-5 {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    margin-bottom: 0;
+}
+
+@media (max-width: 1100px) {
+    .stats-grid-5 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    .stats-grid-5 > * { grid-column: span 2; }
+    .stats-grid-5 > :nth-child(n + 4) { grid-column: span 3; }
+}
+
+@media (max-width: 760px) {
+    .stats-grid-5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .stats-grid-5 > *, .stats-grid-5 > :nth-child(n + 4) { grid-column: auto; }
+    .stats-grid-5 > :last-child { grid-column: 1 / -1; }
+}
+
 .stat-card-link {
     display: block;
     color: inherit;
@@ -4098,6 +4116,7 @@ table.esta-ordenada .pedido-al-ordenar { display: inline-block; margin-bottom: 4
 .stats-grid-resumen .stat-card-top > strong.text-success { color: #187648; }
 .stats-grid-filtros .tono-red .stat-card-top > strong { color: #DC3545; }
 .stats-grid-filtros .tono-amber .stat-card-top > strong { color: #D97706; }
+.stats-grid-filtros .tono-green .stat-card-top > strong { color: #15803D; }
 .stats-grid-resumen .stat-card-top > strong small { font-size: 12px; }
 
 .stats-grid-filtros .stat-icon,

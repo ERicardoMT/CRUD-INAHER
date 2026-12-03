@@ -1,6 +1,6 @@
 {% extends "piso/base.html" %}
 {% block title %}#{{ pedido.numero }} · Envío | INAHER{% endblock %}
-{% block clase_app %}{% if not envio.cerrado %} con-pie{% endif %}{% endblock %}
+{% block clase_app %}{% if editable %} con-pie{% endif %}{% endblock %}
 
 {% block encabezado %}
 <header class="px-head">
@@ -28,8 +28,7 @@
     <div class="px-aviso es-verde"><i class="bi bi-check-circle"></i>
         {% if envio.tipo == "LOCAL" %}Entregado{% else %}Enviado{% endif %} el {{ envio.cerrado_en|date:"D j M · H:i"|lower }} por {{ envio.cerrado_por|default:"—" }}.
     </div>
-    {% elif empaque.bloquea %}
-    <div class="px-aviso es-ambar"><i class="bi bi-box-seam"></i> {{ empaque.texto }}: al palomearla en la designación, el pedido pasa a Empacado.</div>
+    {% if es_admin %}<div class="px-aviso es-teal"><i class="bi bi-shield-check"></i> Administrador: puedes corregir los datos y las fotos, regresarlo a «Por enviar» o eliminar el envío (abajo).</div>{% endif %}
     {% endif %}
 
     {% if envio.tipo == "FORANEO" %}
@@ -38,28 +37,28 @@
         <div class="px-opciones">
             {% for valor, nombre in paqueterias %}
             <label class="px-opcion{% if valor == 'OTRA' %} es-otra{% endif %}">
-                <input type="radio" name="paqueteria" value="{{ valor }}"{% if form.paqueteria.value == valor %} checked{% endif %}{% if envio.cerrado %} disabled{% endif %}>
+                <input type="radio" name="paqueteria" value="{{ valor }}"{% if form.paqueteria.value == valor %} checked{% endif %}{% if not editable %} disabled{% endif %}>
                 <span>{% if valor == "OTRA" %}+ Otra paquetería{% else %}{{ nombre }}{% endif %}</span>
             </label>
             {% endfor %}
         </div>
         <div data-mostrar-si="paqueteria=OTRA" style="margin-top:8px">
             <label class="px-label" for="id_paqueteria_otra">¿Cuál paquetería?</label>
-            <input type="text" name="paqueteria_otra" id="id_paqueteria_otra" class="px-input" maxlength="60" value="{{ form.paqueteria_otra.value|default:'' }}"{% if envio.cerrado %} disabled{% endif %}>
+            <input type="text" name="paqueteria_otra" id="id_paqueteria_otra" class="px-input" maxlength="60" value="{{ form.paqueteria_otra.value|default:'' }}"{% if not editable %} disabled{% endif %}>
         </div>
         <div class="px-grid-3" style="margin-top:10px">
             <div>
                 <label class="px-label" for="id_guia">Núm. de guía</label>
-                <input type="text" name="guia" id="id_guia" class="px-input" maxlength="40" autocomplete="off" autocapitalize="characters" value="{{ form.guia.value|default:'' }}"{% if envio.cerrado %} disabled{% endif %}>
+                <input type="text" name="guia" id="id_guia" class="px-input" maxlength="40" autocomplete="off" autocapitalize="characters" value="{{ form.guia.value|default:'' }}"{% if not editable %} disabled{% endif %}>
                 {% for e in form.guia.errors %}<div class="px-error">{{ e }}</div>{% endfor %}
             </div>
             <div>
                 <label class="px-label" for="id_cajas">Cajas</label>
-                <input type="number" name="cajas" id="id_cajas" class="px-input" min="1" inputmode="numeric" value="{{ form.cajas.value|default:'' }}"{% if envio.cerrado %} disabled{% endif %}>
+                <input type="number" name="cajas" id="id_cajas" class="px-input" min="1" inputmode="numeric" value="{{ form.cajas.value|default:'' }}"{% if not editable %} disabled{% endif %}>
             </div>
             <div>
                 <label class="px-label" for="id_kg">Kg</label>
-                <input type="number" name="kg" id="id_kg" class="px-input" min="0" step="0.1" inputmode="decimal" value="{{ form.kg.value|default:'' }}"{% if envio.cerrado %} disabled{% endif %}>
+                <input type="number" name="kg" id="id_kg" class="px-input" min="0" step="0.1" inputmode="decimal" value="{{ form.kg.value|default:'' }}"{% if not editable %} disabled{% endif %}>
             </div>
         </div>
         <div class="px-aviso es-teal" style="margin-top:10px">Es la misma guía de «Enviado» en la ficha del pedido: si se escribe allá, aquí aparece sola, y al revés.</div>
@@ -68,7 +67,7 @@
     <section class="px-card">
         <h2 class="px-card-titulo">1 · Quién recoge</h2>
         <label class="px-label" for="id_recoge">Nombre</label>
-        <input type="text" name="recoge" id="id_recoge" class="px-input" maxlength="80" autocomplete="off" value="{{ form.recoge.value|default:'' }}"{% if envio.cerrado %} disabled{% endif %}>
+        <input type="text" name="recoge" id="id_recoge" class="px-input" maxlength="80" autocomplete="off" value="{{ form.recoge.value|default:'' }}"{% if not editable %} disabled{% endif %}>
         {% for e in form.recoge.errors %}<div class="px-error">{{ e }}</div>{% endfor %}
     </section>
     {% endif %}
@@ -84,7 +83,7 @@
                 {% else %}
                 <i class="bi {{ f.icono }}"></i><span>{{ f.largo }}</span>
                 {% endif %}
-                {% if not envio.cerrado %}<input type="file" name="foto_{{ f.tipo }}" accept="image/*" capture="environment" data-auto-subir aria-label="{{ f.largo }}">
+                {% if editable %}<input type="file" name="foto_{{ f.tipo }}" accept="image/*" capture="environment" data-auto-subir aria-label="{{ f.largo }}">
                 {% if f.foto %}<button type="submit" form="quitarFoto" formaction="{% url 'envios:quitar_foto' envio.pk f.tipo %}" class="px-foto-quitar"
                         onclick="return confirm('¿Eliminar la foto «{{ f.corto }}»?');" title="Eliminar foto" aria-label="Eliminar la foto {{ f.corto }}"><i class="bi bi-trash"></i></button>{% endif %}
                 {% endif %}
@@ -92,7 +91,8 @@
             {% endfor %}
         </div>
         <p class="px-ayuda" style="margin-top:8px">
-            {% if envio.tipo == "LOCAL" %}El comprobante de quien recoge sustituye a la firma. Cada foto guarda quién la tomó, fecha y hora.
+            {% if envio.cerrado and editable %}Toca una foto para cambiarla o el bote para borrarla.
+            {% elif envio.tipo == "LOCAL" %}El comprobante de quien recoge sustituye a la firma. Cada foto guarda quién la tomó, fecha y hora.
             {% else %}Primero el producto dentro de la caja abierta, luego la caja cerrada con la guía pegada. Se guardan con fecha, hora y quién la tomó.{% endif %}
         </p>
         {% for f in fotos %}{% if f.foto %}<div class="px-mini">{{ f.corto }}: {{ f.foto.tomada_por|default:"—" }} · {{ f.foto.tomada_en|date:"d/m/Y H:i" }} · <a href="{{ f.foto.imagen.url }}" target="_blank" rel="noopener">ver</a></div>{% endif %}{% endfor %}
@@ -100,8 +100,26 @@
 
     <section class="px-card">
         <h2 class="px-card-titulo">3 · Nota (opcional)</h2>
-        <input type="text" name="nota" class="px-input" maxlength="200" placeholder="Ej. va con factura dentro de la caja" value="{{ form.nota.value|default:'' }}"{% if envio.cerrado %} disabled{% endif %}>
+        <input type="text" name="nota" class="px-input" maxlength="200" placeholder="Ej. va con factura dentro de la caja" value="{{ form.nota.value|default:'' }}"{% if not editable %} disabled{% endif %}>
     </section>
+
+    {% if es_admin %}
+    <section class="px-card">
+        <h2 class="px-card-titulo">Administrador</h2>
+        <div class="{% if envio.cerrado %}px-grid-2{% endif %}">
+            {% if envio.cerrado %}
+            <button type="submit" form="regresarEnvio" class="px-btn es-borde es-chico"><i class="bi bi-arrow-counterclockwise"></i> Regresar a «Por enviar»</button>
+            {% endif %}
+            <button type="submit" form="eliminarEnvio" class="px-btn es-peligro es-chico"><i class="bi bi-trash"></i> Eliminar envío</button>
+        </div>
+        <p class="px-ayuda" style="margin-top:8px">
+            {% if envio.cerrado %}Regresar: el pedido deja de contar como {% if envio.tipo == "LOCAL" %}entregado{% else %}enviado{% endif %} y vuelve a «Por enviar hoy» con sus datos y fotos.
+            Eliminar: se borran el envío y sus fotos, y el pedido queda sin entregar.
+            {% else %}Eliminar: se borran el envío y sus fotos; el pedido sigue en «Por enviar hoy».{% endif %}
+        </p>
+        <a href="{% url 'pedidos:detalle' pedido.pk %}" class="px-link"><i class="bi bi-box-arrow-up-right"></i> Abrir la ficha del pedido</a>
+    </section>
+    {% endif %}
 
     {% if not envio.cerrado %}
     <div class="px-pie"><div class="px-pie-int">
@@ -111,16 +129,27 @@
         <small>
             {% if faltan_fotos %}Falta{{ faltan_fotos|pluralize:"n" }} {{ faltan_fotos }} foto{{ faltan_fotos|pluralize }}{% if faltan_datos %} y {{ faltan_datos|join:", " }}{% endif %} para poder {% if envio.tipo == "LOCAL" %}entregarlo{% else %}enviarlo{% endif %}.
             {% elif faltan_datos %}Falta {{ faltan_datos|join:", " }}.
-            {% elif empaque.bloquea %}Falta palomear la tarea de empaque.
             {% else %}Todo listo.{% endif %}
             <button type="submit" class="px-link d-inline" style="width:auto">Guardar sin {% if envio.tipo == "LOCAL" %}entregar{% else %}enviar{% endif %}</button>
         </small>
         <button type="submit" form="cambiarTipo" class="px-link">Cambiar a {% if envio.tipo == "LOCAL" %}foráneo{% else %}local{% endif %}</button>
     </div></div>
+    {% elif editable %}
+    <div class="px-pie"><div class="px-pie-int">
+        <button type="submit" class="px-btn es-teal"><i class="bi bi-check-lg"></i> Guardar cambios</button>
+    </div></div>
     {% endif %}
 </form>
+{% if editable %}<form method="post" id="quitarFoto">{% csrf_token %}</form>{% endif %}
+{% if es_admin %}
+{% if envio.cerrado %}
+<form method="post" action="{% url 'envios:regresar' envio.pk %}" id="regresarEnvio"
+      onsubmit="return confirm('¿Regresar el pedido #{{ pedido.numero }} a «Por enviar»? Deja de contar como {% if envio.tipo == 'LOCAL' %}entregado{% else %}enviado{% endif %}.');">{% csrf_token %}</form>
+{% endif %}
+<form method="post" action="{% url 'envios:eliminar' envio.pk %}" id="eliminarEnvio"
+      onsubmit="return confirm('¿Eliminar el envío del pedido #{{ pedido.numero }} con sus fotos? No se puede deshacer.');">{% csrf_token %}</form>
+{% endif %}
 {% if not envio.cerrado %}
-<form method="post" id="quitarFoto">{% csrf_token %}</form>
 <form method="post" action="{% url 'envios:tipo' pedido.pk %}" id="cambiarTipo" onsubmit="return confirm('¿Cambiar el tipo de envío?');">
     {% csrf_token %}<input type="hidden" name="tipo" value="{% if envio.tipo == 'LOCAL' %}FORANEO{% else %}LOCAL{% endif %}">
 </form>

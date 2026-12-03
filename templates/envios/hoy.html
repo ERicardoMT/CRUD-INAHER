@@ -18,12 +18,17 @@
 
 {% block cuerpo %}
 <div class="px-cuerpo">
-    <section class="px-kpis">
-        <div class="px-kpi"><strong>{{ conteo.por_salir }}</strong><small>por salir</small></div>
-        <div class="px-kpi es-verde"><strong>{{ conteo.salieron }}</strong><small>ya salieron</small></div>
-        <div class="px-kpi{% if conteo.sin_foto %} es-rojo{% endif %}"><strong>{{ conteo.sin_foto }}</strong><small>sin foto</small></div>
-    </section>
-    <p class="px-ayuda">Toca un pedido y elige si es foráneo o local.</p>
+    <nav class="px-kpis" aria-label="Filtrar los envíos de hoy">
+        {% for k in kpis %}
+        <a class="px-kpi {{ k.tono }}{% if k.clave == ver %} es-activa{% endif %}" href="{% url 'envios:hoy' %}{% if k.clave != ver %}?ver={{ k.clave }}{% endif %}"{% if k.clave == ver %} aria-current="true"{% endif %}>
+            <strong>{{ k.valor }}</strong><small>{{ k.texto }}</small>
+        </a>
+        {% endfor %}
+    </nav>
+    <p class="px-ayuda">
+        {% if filtro %}Solo <strong>{{ filtro.texto }}</strong> · <a href="{% url 'envios:hoy' %}">ver todos</a>
+        {% else %}Toca un cuadro de arriba para filtrar. Toca un pedido y elige si es foráneo o local.{% endif %}
+    </p>
 
     {% for f in pendientes %}
     {% with p=f.pedido e=f.envio %}
@@ -66,7 +71,7 @@
     {% endfor %}
 
     {% if not pendientes and not salieron %}
-    <div class="px-card px-vacio"><i class="bi bi-truck"></i>Hoy no hay pedidos por enviar.</div>
+    <div class="px-card px-vacio"><i class="bi bi-truck"></i>{% if filtro %}{{ filtro.vacio }}{% else %}Hoy no hay pedidos por enviar.{% endif %}</div>
     {% endif %}
 
     <a href="{% url 'envios:historial' %}" class="px-btn es-borde"><i class="bi bi-search"></i> Buscar envíos anteriores</a>

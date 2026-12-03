@@ -87,6 +87,11 @@ body { margin: 0; background: var(--px-fondo); color: var(--px-texto); font-size
 .px-kpi.es-ambar strong, .px-kpi.es-ambar small { color: var(--px-ambar); }
 .px-kpi.es-verde-f { background: var(--px-verde-f); }
 .px-kpi.es-verde-f strong, .px-kpi.es-verde-f small { color: var(--px-verde); }
+/* Envíos: los cuadros filtran la lista (el activo, con marco; otro toque quita el filtro) */
+a.px-kpi { display: block; color: inherit; text-decoration: none; transition: box-shadow 0.15s; }
+a.px-kpi:hover { box-shadow: 0 0 0 2px #BFD0E6; }
+a.px-kpi.es-activa { box-shadow: 0 0 0 2px var(--px-navy); }
+a.px-kpi:focus-visible { outline: 2px solid #9EC5F5; outline-offset: 2px; }
 
 .px-card {
     display: block;
@@ -142,6 +147,8 @@ button.px-card { width: 100%; text-align: left; font: inherit; }
 .px-btn.es-borde:hover { color: var(--px-navy); background: #F4F7FB; }
 .px-btn.es-punteado { border-style: dashed; border-color: #93A4BA; background: transparent; color: #46566D; }
 .px-btn.es-chico { min-height: 40px; font-size: 14px; }
+.px-btn.es-peligro { border-color: var(--px-rojo); background: #FFFFFF; color: var(--px-rojo); }
+.px-btn.es-peligro:hover { background: var(--px-rojo-f); color: var(--px-rojo); }
 .px-btn:disabled, .px-btn[aria-disabled="true"] { border-color: #C9D3E1; background: #C9D3E1; color: #5B6B80; cursor: not-allowed; filter: none; }
 .px-link { display: block; margin-top: 8px; color: var(--px-navy); font-size: 13px; font-weight: 700; text-align: center; text-decoration: none; background: none; border: 0; width: 100%; }
 

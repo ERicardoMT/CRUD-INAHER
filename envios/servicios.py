@@ -46,24 +46,23 @@ def tareas_empaque(pedido):
 def empaque_de(pedido):
     """
     Por empacar / Empacado y quién lo empacó, según la tarea de la designación.
-    Sin tarea de empaque, el pedido sigue «Por empacar» pero se puede enviar.
+    Solo informa: el envío ya no espera la ✓ de Empaquetar (Control 03-dic); al enviar se palomea sola.
     """
     tareas = tareas_empaque(pedido)
     if not tareas:
-        return {"estado": POR_EMPACAR, "texto": "Sin tarea de empaque", "bloquea": False}
-    pendientes = [t for t in tareas if not t.hecho]
-    if pendientes:
-        return {"estado": POR_EMPACAR, "texto": "Tarea de empaque sin palomear", "bloquea": True}
+        return {"estado": POR_EMPACAR, "texto": "Sin tarea de empaque"}
+    if any(not t.hecho for t in tareas):
+        return {"estado": POR_EMPACAR, "texto": "Empaque sin palomear (se palomea solo al enviar)"}
     hecha = max(tareas, key=lambda t: t.hecho_en or timezone.now())
     quien = hecha.quien.nombre if hecha.quien_id else (hecha.hecho_por or "sin nombre")
-    return {"estado": EMPACADO, "texto": f"Empacó: {quien} (tarea)", "bloquea": False}
+    return {"estado": EMPACADO, "texto": f"Empacó: {quien} (tarea)"}
 
 
 def paso_de(envio, empaque):
     """En qué paso de la barra va: Por empacar → Empacado → Listo → Enviado."""
     if envio and envio.cerrado:
         return ENVIADO
-    if envio and not envio.fotos_faltan and not envio.datos_faltan() and not empaque["bloquea"]:
+    if envio and not envio.fotos_faltan and not envio.datos_faltan():
         return LISTO
     return empaque["estado"]
 
@@ -139,7 +138,12 @@ def cerrar(envio, quien):
     con lo que falta por entregar: es la misma que se ve en «Enviado» de la ficha.
     Si ya se había registrado desde la ficha, se liga a esa.
     """
-    pedido = Pedido.objects.prefetch_related("partidas__entregas", "entregas").get(pk=envio.pedido_id)
+    pedido = Pedido.objects.prefetch_related(
+        "partidas__entregas", "entregas", "items_designacion__operacion_madre", "items_designacion__designacion",
+    ).get(pk=envio.pedido_id)
+    # Si ya salió, ya se empacó: la tarea Empaquetar pendiente se palomea sola con quien envía
+    for tarea in tareas_empaque(pedido):
+        tarea.poner_check(True, quien)
     foraneo = envio.tipo == Envio.Tipo.FORANEO
     if pedido.cantidad_por_entregar:
         entrega = Entrega.objects.create(
@@ -164,6 +168,28 @@ def cerrar(envio, quien):
     envio.save(update_fields=["entrega", "cerrado_en", "cerrado_por"])
     envio.pasar_guia_a_la_entrega()
     return envio
+
+
+def _deshacer_entrega(envio, quien, detalle):
+    if envio.entrega_id:
+        envio.entrega.quitar(quien, f"{detalle} · {envio.entrega}")
+
+
+@transaction.atomic
+def regresar(envio, quien):
+    """Administrador: deshace «Enviado/Entregado». El envío vuelve a «Por enviar hoy» con sus datos y fotos."""
+    _deshacer_entrega(envio, quien, "Envío regresado a «Por enviar»")
+    envio.entrega, envio.cerrado_en, envio.cerrado_por = None, None, ""
+    envio.save(update_fields=["entrega", "cerrado_en", "cerrado_por"])
+
+
+@transaction.atomic
+def eliminar(envio, quien):
+    """Administrador: borra el envío con sus fotos y, si ya había salido, su entrega."""
+    _deshacer_entrega(envio, quien, "Envío eliminado")
+    for f in envio.fotos.all():
+        f.imagen.delete(save=False)
+    envio.delete()
 
 
 def guia_desde_la_ficha(entrega):

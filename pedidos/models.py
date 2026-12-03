@@ -800,6 +800,16 @@ class Entrega(models.Model):
     def rastreo_url(self):
         plantilla = self.RASTREO.get(self.paqueteria)
         return plantilla.format(quote(self.guia)) if plantilla and self.guia else ""
+
+    def quitar(self, quien, detalle=""):
+        """Borra la entrega (capturada por error o un envío que se regresó) y el pedido se recalcula."""
+        pedido = self.pedido
+        MovimientoPedido.registrar(pedido, MovimientoPedido.Accion.ENTREGA_QUITADA, quien, detalle or self)
+        self.acuse.delete(save=False)
+        self.delete()
+        pedido.actualizar_por_entregas()
+
+
 class EntregaPartida(models.Model):
     """Cuánto de cada partida se fue en una entrega."""
     entrega = models.ForeignKey(Entrega, on_delete=models.CASCADE, related_name="partidas")
