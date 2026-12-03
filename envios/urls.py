@@ -11,4 +11,5 @@ urlpatterns = [
     path("pedido/<int:pk>/", views.elegir, name="elegir"),
     path("pedido/<int:pk>/tipo/", views.tipo, name="tipo"),
     path("envio/<int:pk>/", views.ficha, name="ficha"),
+    path("envio/<int:pk>/foto/<str:tipo>/quitar/", views.quitar_foto, name="quitar_foto"),
 ]

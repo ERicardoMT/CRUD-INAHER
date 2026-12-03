@@ -178,11 +178,18 @@ def guia_desde_la_ficha(entrega):
         envio.save(update_fields=["guia", "paqueteria", "paqueteria_otra"])
 
 
+def quitar_foto(envio, tipo):
+    """Borra la foto de ese tipo y su archivo. Devuelve True si había una."""
+    anterior = envio.fotos.filter(tipo=tipo).first()
+    if not anterior:
+        return False
+    anterior.imagen.delete(save=False)
+    anterior.delete()
+    return True
+
+
 def guardar_foto(envio, tipo, archivo, quien):
     from pedidos.fotos import comprimir_foto
 
-    anterior = envio.fotos.filter(tipo=tipo).first()
-    if anterior:
-        anterior.imagen.delete(save=False)
-        anterior.delete()
+    quitar_foto(envio, tipo)  # una foto por tipo: la nueva reemplaza a la anterior
     return FotoEnvio.objects.create(envio=envio, tipo=tipo, imagen=comprimir_foto(archivo), tomada_por=quien)

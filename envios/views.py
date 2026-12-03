@@ -169,6 +169,19 @@ def ficha(request, pk):
     })
 
 
+@require_POST
+@puede_enviar
+def quitar_foto(request, pk, tipo):
+    """Eliminar una foto mal tomada: administradores y quien puede enviar, mientras el envío siga abierto."""
+    envio = get_object_or_404(Envio, pk=pk)
+    if envio.cerrado:
+        messages.error(request, "El envío ya se cerró: sus fotos ya no se pueden eliminar.")
+    elif servicios.quitar_foto(envio, tipo):
+        hacer = "entregar" if envio.tipo == Envio.Tipo.LOCAL else "enviar"
+        messages.info(request, f"Foto eliminada. Tómala otra vez para poder {hacer}.")
+    return redirect("envios:ficha", pk=envio.pk)
+
+
 # ---------------------------------------------------------------- 5 · Historial
 
 @puede_enviar

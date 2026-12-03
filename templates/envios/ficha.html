@@ -84,7 +84,10 @@
                 {% else %}
                 <i class="bi {{ f.icono }}"></i><span>{{ f.largo }}</span>
                 {% endif %}
-                {% if not envio.cerrado %}<input type="file" name="foto_{{ f.tipo }}" accept="image/*" capture="environment" data-auto-subir aria-label="{{ f.largo }}">{% endif %}
+                {% if not envio.cerrado %}<input type="file" name="foto_{{ f.tipo }}" accept="image/*" capture="environment" data-auto-subir aria-label="{{ f.largo }}">
+                {% if f.foto %}<button type="submit" form="quitarFoto" formaction="{% url 'envios:quitar_foto' envio.pk f.tipo %}" class="px-foto-quitar"
+                        onclick="return confirm('¿Eliminar la foto «{{ f.corto }}»?');" title="Eliminar foto" aria-label="Eliminar la foto {{ f.corto }}"><i class="bi bi-trash"></i></button>{% endif %}
+                {% endif %}
             </label>
             {% endfor %}
         </div>
@@ -117,6 +120,7 @@
     {% endif %}
 </form>
 {% if not envio.cerrado %}
+<form method="post" id="quitarFoto">{% csrf_token %}</form>
 <form method="post" action="{% url 'envios:tipo' pedido.pk %}" id="cambiarTipo" onsubmit="return confirm('¿Cambiar el tipo de envío?');">
     {% csrf_token %}<input type="hidden" name="tipo" value="{% if envio.tipo == 'LOCAL' %}FORANEO{% else %}LOCAL{% endif %}">
 </form>
