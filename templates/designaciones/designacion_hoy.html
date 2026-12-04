@@ -108,7 +108,7 @@
                     <a href="{% url 'lista_trabajo:lista' %}">Por operación</a>
                 </nav>
 
-                <div class="d-flex align-items-center gap-2 flex-wrap">
+                <div class="d-flex align-items-center gap-2 flex-wrap designacion-barra">
                     <div class="input-group input-group-sm buscador-designacion">
                         <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
                         <input type="search" id="buscarTareas" class="form-control" placeholder="Buscar pedido, persona, operación…" aria-label="Buscar tareas">
@@ -130,8 +130,8 @@
                         Ocultar palomeadas
                     </label>
                     {% include "core/_columnas.html" with tabla="designacion" %}
-                    <button type="button" class="btn btn-outline-inaher btn-sm" data-alternar-carga aria-controls="panelCarga">
-                        <i class="bi bi-people"></i> <span class="d-none d-sm-inline">Carga por persona</span>
+                    <button type="button" class="btn btn-outline-inaher btn-sm" data-alternar-carga aria-controls="panelCarga" title="Carga por persona">
+                        <i class="bi bi-people"></i> <span class="d-none d-xl-inline">Carga por persona</span><span class="visually-hidden d-xl-none">Carga por persona</span>
                     </button>
                 </div>
             </div>

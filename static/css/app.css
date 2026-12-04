@@ -1028,7 +1028,7 @@ textarea.form-control {
 .designacion-grid.carga-oculta .designacion-side-col {
     display: none;
 }
-.btn[data-alternar-carga][aria-expanded="true"] {
+[data-alternar-carga]:not(.btn-close)[aria-expanded="true"] {
     background-color: #F2F7FC;
 }
 
@@ -3697,6 +3697,24 @@ textarea.form-control {
 .nota-pedido { font-style: italic; }
 
 .buscador-designacion { max-width: 260px; }
+
+/* Barra de la tabla (buscador · Ordenar · Ocultar palomeadas · Columnas · Carga por persona):
+   ocupa el espacio libre junto a las pestañas y el buscador se angosta antes de partir el renglón. */
+.designacion-barra {
+    flex: 1 1 auto;
+    justify-content: flex-end;
+}
+
+.designacion-barra .buscador-designacion {
+    flex: 1 1 180px;
+    width: auto;
+    min-width: 170px;
+}
+
+@media (max-width: 760px) {
+    .designacion-barra { justify-content: flex-start; }
+    .designacion-barra .buscador-designacion { flex-basis: 100%; max-width: none; }
+}
 
 .leyenda-designacion {
     display: flex;
