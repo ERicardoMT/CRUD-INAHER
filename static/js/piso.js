@@ -53,6 +53,19 @@
         document.addEventListener("keydown", function (e) { if (e.key === "Escape") cerrar(); });
     }
 
+    // Calendario: al tocar la fecha se abre el selector y al elegir un día se carga solo
+    document.querySelectorAll("input[data-calendario]").forEach(function (input) {
+        const inicial = input.value;
+        input.addEventListener("click", function () {
+            if (typeof input.showPicker === "function") {
+                try { input.showPicker(); } catch (e) { /* algunos navegadores lo abren solos */ }
+            }
+        });
+        input.addEventListener("change", function () {
+            if (input.value && input.value !== inicial) input.form.submit();
+        });
+    });
+
     // Lista desplegable que se autocompleta al escribir (modelos de vulcanizado)
     const datos = document.getElementById("moldesJson");
     const moldes = datos ? JSON.parse(datos.textContent) : [];

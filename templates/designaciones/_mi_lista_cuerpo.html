@@ -1,7 +1,10 @@
 {# «Mi lista de hoy»: se vuelve a pintar entero después de palomear o anotar piezas #}
 <header class="ml-encabezado">
     <div class="ml-arriba">
-        <div class="ml-quien"><strong class="ml-nombre">{{ operario.nombre }}</strong> <span class="ml-fecha">· {{ hoy|date:"D j M"|lower }}</span></div>
+        <div class="ml-quien">
+            <strong class="ml-nombre">{{ operario.nombre }}</strong>
+            <span class="ml-bienvenida">¡Te damos la bienvenida! Hoy es {{ hoy|date:"l j \d\e F"|lower }}.</span>
+        </div>
         <div class="ml-arriba-der">
             <span class="ml-conteo">{{ hechas }} de {{ total }} terminada{{ total|pluralize }}</span>
             {% if "envios:hoy" in pantallas_piso %}<a href="{% url 'envios:hoy' %}" class="ml-ir-a" title="Envíos" aria-label="Envíos"><i class="bi bi-truck"></i></a>{% endif %}
@@ -50,7 +53,7 @@
         <div class="ml-tareas">
         {% for t in g.tareas %}
         <article class="ml-tarea{% if not t.pedido_id %} es-general{% endif %}" data-id="{{ t.pk }}" data-cantidad="{{ t.cantidad }}" data-hechas="{{ t.hechas }}">
-            <button type="button" class="ml-tarea-cuerpo" aria-expanded="false" aria-controls="det-{{ t.pk }}">
+            <button type="button" class="ml-tarea-cuerpo" aria-expanded="false" aria-controls="det-{{ t.pk }}"{% if not t.notas_pedido and not t.lleva_hechas or not t.notas_pedido and revisando %} disabled{% endif %}>
                 {% if t.lleva_hechas or t.cantidad and t.pedido_id %}
                 <span class="ml-cant"><b>{{ t.cantidad }}</b><small>pzas</small></span>
                 {% else %}
@@ -67,7 +70,7 @@
                     {% if t.lleva_hechas and t.hechas %}<span class="ml-llevas">Llevas {{ t.hechas }} de {{ t.cantidad }}</span>{% endif %}
                     {% if t.espera %}<span class="ml-espera">Espera el paso anterior</span>{% endif %}
                 </span>
-                <i class="bi bi-chevron-down ml-flecha" aria-hidden="true"></i>
+                {% if t.notas_pedido or t.lleva_hechas and not revisando %}<i class="bi bi-chevron-down ml-flecha" aria-hidden="true"></i>{% endif %}
             </button>
             {% if not revisando %}
             <button type="button" class="ml-check js-marcar" data-hecho="1" aria-label="Terminada: {{ t.titulo }}">
@@ -76,23 +79,9 @@
             {% endif %}
 
             <div class="ml-abierta" id="det-{{ t.pk }}" hidden>
-                {# Los mismos datos de la Designación diaria, sin cliente, costos ni minutos de otros #}
-                {% if t.bloqueado_por %}<p class="ml-aviso ml-aviso-rojo"><i class="bi bi-slash-circle"></i> Detenida por material: {{ t.bloqueado_por }}</p>{% endif %}
-                {% if t.marca_operacion %}<p class="ml-aviso ml-aviso-naranja"><i class="bi bi-exclamation-triangle"></i> {{ t.marca_operacion }}. Pregunta antes de empezar.</p>{% endif %}
-                <dl class="ml-ficha">
-                    <div><dt>Pedido</dt><dd>{% if t.pedido_id %}{{ t.pedido.numero }}{% if t.alerta_texto %} <span class="ml-pedido {{ t.alerta_clase }}">{{ t.alerta_texto|lower|capfirst }}</span>{% endif %}{% else %}Sin pedido{% if t.es_stock %} · para stock{% endif %}{% endif %}</dd></div>
-                    {% if t.pedido.fecha_salida %}<div><dt>Sale</dt><dd>{{ t.pedido.fecha_salida|date:"D j M"|lower }}</dd></div>{% endif %}
-                    {% if t.paso %}<div><dt>Paso</dt><dd>{{ t.paso }}</dd></div>{% endif %}
-                    <div class="ml-ficha-ancha"><dt>Producto</dt><dd>{{ t.producto }}{% if t.partida_texto %} <small>({{ t.partida_texto }})</small>{% endif %}</dd></div>
-                    <div><dt>Op. madre</dt><dd>{{ t.operacion_madre.nombre }}</dd></div>
-                    <div><dt>Op. detallada</dt><dd>{{ t.operacion_detallada.nombre }}</dd></div>
-                    <div><dt>Máquina</dt><dd>{{ t.maquina_texto|default:"Sin máquina: pregunta cuál" }}</dd></div>
-                    <div><dt>Cantidad</dt><dd>{% if t.lleva_hechas %}{{ t.cantidad }} pzas{% if t.hechas %} · llevas {{ t.hechas }}{% endif %}{% elif t.es_por_pedido %}Una vez por pedido{% else %}{{ t.cantidad }}{% endif %}</dd></div>
-                    {% if t.detalle %}<div class="ml-ficha-ancha"><dt>Detalle</dt><dd>{{ t.detalle }}</dd></div>{% endif %}
-                    {% if t.estimado %}<div><dt>Estimado</dt><dd>{{ t.estimado }}</dd></div>{% endif %}
-                    <div><dt>Estado</dt><dd><span class="lista-estado {{ t.estado_clase }}">{{ t.estado_texto }}</span></dd></div>
-                    {% if t.notas_pedido %}<div class="ml-ficha-ancha"><dt>Notas del pedido</dt><dd class="ml-notas">{{ t.notas_pedido|linebreaksbr }}</dd></div>{% endif %}
-                </dl>
+                {% if t.notas_pedido %}
+                <div class="ml-nota-pedido"><span>Notas del pedido</span><p>{{ t.notas_pedido|linebreaksbr }}</p></div>
+                {% endif %}
                 {% if t.lleva_hechas and not revisando %}
                 <div class="ml-piezas">
                     <span>Piezas hechas</span>

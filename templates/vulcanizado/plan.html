@@ -13,8 +13,12 @@
     <div class="px-head-sub">Tú eliges los 2 modelos. El pronóstico es tuyo: quien vulcaniza no lo ve.</div>
     <div class="px-pills">
         <a href="?fecha={{ dia_anterior|date:'Y-m-d' }}" class="px-pill" aria-label="Día anterior"><i class="bi bi-chevron-left"></i></a>
-        <span class="px-pill es-blanca">{% if fecha == hoy %}Hoy · {% endif %}{{ fecha|date:"D j M"|lower }}</span>
+        <form method="get" class="px-fecha" title="Elegir el día en el calendario">
+            <span class="px-pill es-blanca"><i class="bi bi-calendar3"></i> {% if fecha == hoy %}Hoy · {% endif %}{{ fecha|date:"D j M"|lower }}</span>
+            <input type="date" name="fecha" value="{{ fecha|date:'Y-m-d' }}" aria-label="Elegir el día en el calendario" data-calendario>
+        </form>
         <a href="?fecha={{ dia_siguiente|date:'Y-m-d' }}" class="px-pill" aria-label="Día siguiente"><i class="bi bi-chevron-right"></i></a>
+        {% if fecha != hoy %}<a href="?fecha={{ hoy|date:'Y-m-d' }}" class="px-pill">Hoy</a>{% endif %}
         {% if plan.mandado %}<span class="px-pill es-verde"><i class="bi bi-send-check"></i> Mandado {{ plan.mandado_en|time:"H:i" }}</span>{% endif %}
     </div>
     {% include "vulcanizado/_tabs.html" %}

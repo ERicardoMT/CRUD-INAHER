@@ -405,3 +405,12 @@ body:has(.app-shell) { background: var(--app-background); font-size: 14px; }
 /* Pie con botones: dentro del contenido, no encima de la barra lateral */
 .main-content .px-pie { position: sticky; margin-top: 16px; border: 1px solid var(--border); border-radius: var(--card-radius); }
 .main-content .px-pie-int { max-width: none; }
+/* Calendario para elegir el día (Plan del día): el selector nativo va encima del botón con la fecha */
+.px-fecha { position: relative; display: inline-flex; margin: 0; }
+.px-fecha .px-pill { gap: 6px; }
+.px-fecha input[type="date"] {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    padding: 0; border: 0; opacity: 0; cursor: pointer;
+}
+.px-fecha input[type="date"]::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
+.px-fecha:focus-within .px-pill { outline: 2px solid #8FD9D2; outline-offset: 2px; }
