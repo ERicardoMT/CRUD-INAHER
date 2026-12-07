@@ -86,6 +86,12 @@ class EnvioCerradoAdminTests(TestCase):
         storage = FotoEnvio._meta.get_field("imagen").storage
         self.assertFalse(any(storage.exists(a) for a in archivos))
 
+        # Una pestaña vieja de ese envío ya no da «Page not found»: lo manda a «Por enviar hoy»
+        self.entrar_noe()
+        r = self.client.get(self.ficha, follow=True)
+        self.assertRedirects(r, reverse("envios:hoy"))
+        self.assertContains(r, "Ese envío ya no existe")
+
     def test_admin_corrige_la_guia_y_se_ve_en_la_entrega(self):
         self.entrar_admin()
         self.client.post(self.ficha, {"accion": "guardar", "paqueteria": "PAQUETEXPRESS", "guia": "px 9911"})

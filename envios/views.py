@@ -139,7 +139,10 @@ def tipo(request, pk):
 
 @puede_enviar
 def ficha(request, pk):
-    envio = get_object_or_404(Envio.objects.select_related("pedido__cliente", "entrega"), pk=pk)
+    envio = Envio.objects.select_related("pedido__cliente", "entrega").filter(pk=pk).first()
+    if not envio:  # p. ej. un enlace o pestaña vieja de un envío que el administrador eliminó
+        messages.info(request, "Ese envío ya no existe (se eliminó o se volvió a crear). Toca el pedido otra vez aquí.")
+        return redirect("envios:hoy")
     pedido = Pedido.objects.prefetch_related(
         "partidas", "items_designacion__operacion_madre", "items_designacion__quien", "items_designacion__designacion",
     ).get(pk=envio.pedido_id)
