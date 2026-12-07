@@ -106,6 +106,8 @@ def _fragmentos(request):
 
 
 def _respuesta(request, mensaje=None):
+    if _es_ajax(request) and request.POST.get("ligero"):  # p. ej. desde la ficha del pedido: no necesita la tabla
+        return JsonResponse({"ok": True})
     if _es_ajax(request):
         respuesta = _fragmentos(request)
         if mensaje:

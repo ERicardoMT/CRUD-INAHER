@@ -70,6 +70,14 @@ body { margin: 0; background: var(--px-fondo); color: var(--px-texto); font-size
 }
 .px-buscar i { color: var(--px-suave); }
 .px-buscar input { flex: 1; min-height: 44px; border: 0; outline: 0; background: transparent; color: var(--px-texto); font-size: 15px; }
+/* Buscador + botón en la misma fila (Envíos: buscar anteriores · Todos los envíos) */
+.px-buscar-fila { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; margin-top: 12px; }
+.px-buscar-fila .px-buscar { flex: 1 1 260px; margin-top: 0; }
+.px-buscar-fila .px-btn { flex: 0 0 auto; width: auto; min-height: 44px; }
+@media (max-width: 480px) { .px-buscar-fila .px-btn { flex-basis: 100%; } }
+/* Páginas del historial */
+.px-paginas { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.px-paginas .px-btn { width: auto; flex: 0 0 auto; }
 
 /* ---------- contenido ---------- */
 .px-cuerpo { padding: 12px; }

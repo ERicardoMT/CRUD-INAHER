@@ -13,6 +13,13 @@
     <div class="px-pills" aria-label="Horas de corte">
         {% for c in cortes %}<span class="px-pill es-{{ c.estado }}">{{ c.nombre }} {{ c.hora|time:"H:i" }}</span>{% endfor %}
     </div>
+    <div class="px-buscar-fila">
+        <form method="get" action="{% url 'envios:historial' %}" class="px-buscar" role="search">
+            <i class="bi bi-search"></i>
+            <input type="search" name="q" placeholder="Buscar envíos anteriores: pedido, cliente o guía" aria-label="Buscar envíos anteriores por pedido, cliente o guía" autocomplete="off">
+        </form>
+        <a href="{% url 'envios:historial' %}" class="px-btn es-borde"><i class="bi bi-list-ul"></i> Todos los envíos</a>
+    </div>
 </header>
 {% endblock %}
 
@@ -73,8 +80,6 @@
     {% if not pendientes and not salieron %}
     <div class="px-card px-vacio"><i class="bi bi-truck"></i>{% if filtro %}{{ filtro.vacio }}{% else %}Hoy no hay pedidos por enviar.{% endif %}</div>
     {% endif %}
-
-    <a href="{% url 'envios:historial' %}" class="px-btn es-borde"><i class="bi bi-search"></i> Buscar envíos anteriores</a>
 </div>
 {% endblock %}
 

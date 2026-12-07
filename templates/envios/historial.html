@@ -7,11 +7,14 @@
         <a href="{% url 'envios:hoy' %}" class="px-volver"><i class="bi bi-chevron-left"></i> Por enviar hoy</a>
         <div class="px-head-der">{% include "piso/_salidas.html" %}</div>
     </div>
-    <h1>Historial de envíos</h1>
-    <form method="get" class="px-buscar" role="search">
-        <i class="bi bi-search"></i>
-        <input type="search" name="q" value="{{ q }}" placeholder="Pedido, cliente o guía" aria-label="Buscar por pedido, cliente o guía">
-    </form>
+    <h1>{% if q %}Envíos con «{{ q }}»{% else %}Todos los envíos{% endif %}</h1>
+    <div class="px-buscar-fila">
+        <form method="get" class="px-buscar" role="search">
+            <i class="bi bi-search"></i>
+            <input type="search" name="q" value="{{ q }}" placeholder="Pedido, cliente o guía" aria-label="Buscar por pedido, cliente o guía" autocomplete="off"{% if not q %} autofocus{% endif %}>
+        </form>
+        {% if q %}<a href="{% url 'envios:historial' %}" class="px-btn es-borde"><i class="bi bi-list-ul"></i> Todos los envíos</a>{% endif %}
+    </div>
 </header>
 {% endblock %}
 
@@ -38,5 +41,13 @@
     {% empty %}
     <div class="px-card px-vacio"><i class="bi bi-inbox"></i>{% if q %}No hay envíos con «{{ q }}».{% else %}Todavía no hay envíos.{% endif %}</div>
     {% endfor %}
+
+    {% if pagina.paginator.count %}
+    <div class="px-paginas">
+        {% if pagina.has_previous %}<a class="px-btn es-borde es-chico" href="?{% if q %}q={{ q|urlencode }}&{% endif %}page={{ pagina.previous_page_number }}"><i class="bi bi-chevron-left"></i> Anteriores</a>{% else %}<span></span>{% endif %}
+        <span class="px-mini">{{ pagina.start_index }}–{{ pagina.end_index }} de {{ pagina.paginator.count }}</span>
+        {% if pagina.has_next %}<a class="px-btn es-borde es-chico" href="?{% if q %}q={{ q|urlencode }}&{% endif %}page={{ pagina.next_page_number }}">Más <i class="bi bi-chevron-right"></i></a>{% else %}<span></span>{% endif %}
+    </div>
+    {% endif %}
 </div>
 {% endblock %}

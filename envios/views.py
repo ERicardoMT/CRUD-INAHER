@@ -6,6 +6,7 @@ from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import permission_required
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.paginator import Paginator
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -277,7 +278,8 @@ def historial(request):
             Q(pedido__numero__icontains=q) | Q(pedido__cliente__nombre__icontains=q)
             | Q(guia__icontains=clave.upper()) | Q(pedido__busqueda__icontains=clave)
         )
-    filas = [servicios.fila_historial(e) for e in entregas[:80]]
+    pagina = Paginator(entregas, 50).get_page(request.GET.get("page"))
+    filas = [servicios.fila_historial(e) for e in pagina]
 
     hoy = timezone.localdate()
     inicio = hoy - timedelta(days=hoy.weekday())
@@ -285,6 +287,7 @@ def historial(request):
     return render(request, "envios/historial.html", {
         "q": q,
         "filas": filas,
+        "pagina": pagina,
         "hoy": hoy,
         "ayer": hoy - timedelta(days=1),
         "semana": {

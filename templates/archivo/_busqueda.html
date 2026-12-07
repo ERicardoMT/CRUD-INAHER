@@ -6,7 +6,7 @@
         <small>
             {% if p.cotizacion %}COT {{ p.cotizacion }} · {% endif %}
             {% if p.archivado_sin_terminar %}{{ p.situacion_archivo|lower }} · {{ p.archivado_en|date:"d/m/y" }}
-            {% elif p.fecha_entrega %}entregado {{ p.fecha_entrega|date:"d/m/y" }}{% with e=p.envio_resumen %}{% if e %} · {{ e.texto }}{% endif %}{% endwith %}{% if p.factura_folio %} · ✓ {{ p.factura_folio }}{% endif %}{% if p.liquidacion %} · ✓ pagado{% endif %}
+            {% elif p.fecha_entrega %}entregado {{ p.fecha_entrega|date:"d/m/y" }}{% with e=p.envio_resumen %}{% if e %} · {{ e.texto }}{% endif %}{% endwith %}{% if p.factura_estado == "FACTURADO" %} · ✓ {{ p.factura_folio|default:"facturado" }}{% endif %}{% if p.liquidacion %} · ✓ pagado{% endif %}
             {% else %}{{ p.get_estado_display|upper }}{% if p.fecha_salida %} · sale {{ p.fecha_salida|date:"d/m/y" }}{% endif %}{% endif %}
         </small>
     </span>

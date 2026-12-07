@@ -36,6 +36,9 @@
 
                 <li><hr class="dropdown-divider"></li>
                 <li>
+                    <a class="dropdown-item" href="?ver=completo&orden={{ orden }}#buscar-pedidos"><i class="bi bi-search"></i> Buscar en todos los pedidos</a>
+                </li>
+                <li>
                     <a class="dropdown-item" href="{% url 'archivo:pedidos' %}"><i class="bi bi-archive"></i> Ver Archivo</a>
                 </li>
                 <li>
@@ -88,8 +91,8 @@
             <form method="get" class="pedidos-buscar" role="search">
                 <input type="hidden" name="ver" value="{{ filtro }}">
                 <input type="hidden" name="orden" value="{{ orden }}">
-                <input type="search" name="q" value="{{ request.GET.q }}" maxlength="60" class="form-control form-control-sm"
-                       placeholder="Buscar # pedido, cliente, descripción…" aria-label="Buscar pedidos" autocomplete="off"
+                <input type="search" name="q" id="buscar-pedidos" value="{{ request.GET.q }}" maxlength="60" class="form-control form-control-sm"
+                       placeholder="{% if filtro == 'completo' %}Buscar en todos, también archivados…{% else %}Buscar # pedido, cliente, descripción…{% endif %}" aria-label="Buscar pedidos" autocomplete="off"{% if filtro == 'completo' and not request.GET.q %} autofocus{% endif %}
                        data-buscar-url="{% url 'archivo:buscar' %}" aria-controls="pedidos-sugerencias">
                 <div id="pedidos-sugerencias" class="archivo-sugerencias" hidden></div>
             </form>

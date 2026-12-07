@@ -52,6 +52,7 @@ MOSTRAR = {
     "entregados": "Entregados",
     "todos": "Todos",
     "historico": "Histórico (archivados)",
+    "completo": "Todos los pedidos (con archivados)",
 }
 
 # "⋮ Opciones" → Ordenar por
@@ -83,9 +84,12 @@ def listado_pedidos(request):
     orden = request.GET.get("orden", "fecha_salida")
     orden = orden if orden in ORDENES else "fecha_salida"
 
-    # Con búsqueda: todos los pedidos vigentes (los archivados se buscan en Archivo)
+    # Con búsqueda: todos los vigentes; con «Todos los pedidos», también los archivados
     q = request.GET.get("q", "").strip()[:60]
-    base = Pedido.objects.vigentes().buscar(q) if q else Pedido.objects.por_filtro(filtro)
+    if q:
+        base = Pedido.objects.por_filtro("completo" if filtro == "completo" else "todos").buscar(q)
+    else:
+        base = Pedido.objects.por_filtro(filtro)
     pedidos = list(
         base
         .con_minutos()
@@ -288,7 +292,10 @@ class PedidoDetailView(DetailView):
         es_segura = url_has_allowed_host_and_scheme(siguiente, allowed_hosts={self.request.get_host()})
         context["volver"] = siguiente if es_segura else reverse("pedidos:lista")
 
-        # Consulta de tareas vigentes. No se modifican desde esta ficha.
+        # Tareas vigentes: aquí se palomean y se asigna Quién (lo mismo que en Designación diaria)
+        if self.request.user.has_perm("designaciones.editar_designacion"):
+            from designaciones.models import Operario
+            context["operarios"] = Operario.objects.filter(activo=True).order_by("orden", "nombre")
         context["tareas_designacion"] = (
             pedido.items_designacion
             .filter(

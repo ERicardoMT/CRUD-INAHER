@@ -1,7 +1,7 @@
 {% if not pedido.archivado_sin_terminar %}
 <button type="button" class="archivo-chip-boton{% if estirar %} stretched-link{% endif %}" data-ventana="{% url 'archivo:facturado' pedido.pk %}" title="Capturar o corregir la factura"{% if not perms.pedidos.palomear_seguimiento %} disabled{% endif %}>
     {% if pedido.factura_estado == "FACTURADO" %}
-    <span class="archivo-chip is-ok"><i class="bi bi-check-lg"></i>{{ pedido.factura_folio }}</span>
+    <span class="archivo-chip is-ok"><i class="bi bi-check-lg"></i>{{ pedido.factura_folio|default:"facturado" }}</span>
     {% elif pedido.factura_estado == "NO_PIDIO" %}
     <span class="archivo-chip is-neutral">— no pidió factura</span>
     {% else %}

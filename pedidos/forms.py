@@ -67,6 +67,7 @@ class PedidoForm(forms.ModelForm):
             "detenido_por": forms.TextInput(attrs={
                 "class": "form-control",
                 "placeholder": "Detenido por… material faltante · fecha esperada",
+                "autocomplete": "off",
             }),
             "notas": forms.Textarea(attrs={
                 "class": "form-control",
@@ -134,7 +135,7 @@ class DetenerForm(forms.ModelForm):
         fields = ["detenido_por", "detenido_fecha_esperada"]
         labels = {"detenido_por": "¿Por qué está detenido?", "detenido_fecha_esperada": "Fecha esperada"}
         widgets = {
-            "detenido_por": forms.TextInput(attrs={"class": "form-control", "placeholder": "falta base SPORT 3/8", "autofocus": True}),
+            "detenido_por": forms.TextInput(attrs={"class": "form-control", "placeholder": "falta base SPORT 3/8", "autocomplete": "off", "autofocus": True}),
             "detenido_fecha_esperada": FechaInput(),
         }
 

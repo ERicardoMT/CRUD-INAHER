@@ -7,7 +7,7 @@ from pedidos.models import Pago, Pedido
 
 
 class FacturaForm(forms.ModelForm):
-    """FACTURADO: con factura (fecha de hoy ya puesta + folio) o no pidió factura."""
+    """FACTURADO: con factura (fecha de hoy ya puesta + folio opcional) o no pidió factura."""
 
     class Meta:
         model = Pedido
@@ -34,8 +34,6 @@ class FacturaForm(forms.ModelForm):
     def clean(self):
         datos = super().clean()
         if datos.get("factura_estado") == Pedido.Factura.FACTURADO:
-            if not datos.get("factura_folio"):
-                self.add_error("factura_folio", "Captura el folio de la factura.")
             if not datos.get("factura_fecha"):
                 self.add_error("factura_fecha", "Captura la fecha de la factura.")
         else:

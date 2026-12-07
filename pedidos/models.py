@@ -108,6 +108,7 @@ class PedidoQuerySet(models.QuerySet):
             "entregados": lambda: self.vigentes().filter(estado=Pedido.Estado.ENTREGADO),
             "todos": lambda: self.vigentes(),
             "historico": lambda: self.filter(archivado=True),
+            "completo": lambda: self.all(),   # vigentes + archivados
             "en_proceso": lambda: self.vigentes().filter(estado=Pedido.Estado.EN_PROCESO),
         }
         return filtros.get(clave, filtros["activos"])()
@@ -600,7 +601,7 @@ class Pedido(models.Model):
     @property
     def factura_texto(self):
         if self.factura_estado == self.Factura.FACTURADO:
-            return self.factura_folio
+            return self.factura_folio or "Facturado (sin folio)"
         if self.factura_estado == self.Factura.NO_PIDIO:
             return "No pidió factura"
         dias = self.dias_sin_facturar

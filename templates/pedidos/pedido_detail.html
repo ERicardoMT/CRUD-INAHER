@@ -258,7 +258,16 @@
                                 </td>
 
                                 <td>{{ tarea.maquina|default:"—" }}</td>
-                                <td>{{ tarea.quien|default:"—" }}</td>
+                                <td>
+                                    {% if operarios is not None and tarea.es_activa and not tarea.hecho %}
+                                    <select class="form-select form-select-sm ficha-quien" aria-label="Quién hace: {{ tarea.operacion_detallada.nombre }}"
+                                            data-url="{% url 'designaciones:guardar_campo' tarea.pk %}">
+                                        <option value="">sin asignar</option>
+                                        {% for o in operarios %}<option value="{{ o.pk }}"{% if o.pk == tarea.quien_id %} selected{% endif %}>{{ o.nombre }}</option>{% endfor %}
+                                        {% if tarea.quien and not tarea.quien.activo %}<option value="{{ tarea.quien_id }}" selected disabled>{{ tarea.quien }} (baja)</option>{% endif %}
+                                    </select>
+                                    {% else %}{{ tarea.quien|default:"—" }}{% endif %}
+                                </td>
                                 <td>{{ tarea.minutos }}</td>
 
                                 <td>
@@ -473,25 +482,50 @@
 <script src="{% static 'js/archivo.js' %}"></script>
 <script src="{% static 'pedidos/js/notas.js' %}"></script>
 <script>
+// ✓ y Quién de cada tarea: se guardan igual que en Designación diaria
+async function guardarTarea(url, datos) {
+    const r = await fetch(url, {
+        method: "POST",
+        headers: {
+            "X-CSRFToken": document.querySelector("[name=csrfmiddlewaretoken]").value,
+            "X-Requested-With": "XMLHttpRequest",
+        },
+        body: datos,
+    });
+    const respuesta = await r.json();
+    if (!respuesta.ok) throw new Error(respuesta.error);
+}
+
 document.querySelectorAll(".ficha-check").forEach((casilla) => {
     casilla.addEventListener("change", async () => {
         casilla.disabled = true;
         try {
-            const r = await fetch(casilla.dataset.url, {
-                method: "POST",
-                headers: {
-                    "X-CSRFToken": document.querySelector("[name=csrfmiddlewaretoken]").value,
-                    "X-Requested-With": "XMLHttpRequest",
-                },
-            });
-            const datos = await r.json();
-            if (!datos.ok) throw new Error(datos.error);
+            await guardarTarea(casilla.dataset.url);
             window.location.reload();   // avance del pedido y de cada partida, ya recalculados
         } catch (e) {
             casilla.checked = !casilla.checked;
             casilla.disabled = false;
             window.alert(e.message || "No se pudo guardar.");
         }
+    });
+});
+
+document.querySelectorAll(".ficha-quien").forEach((lista) => {
+    let anterior = lista.value;
+    lista.addEventListener("change", async () => {
+        lista.disabled = true;
+        const datos = new FormData();
+        datos.append("campo", "quien");
+        datos.append("valor", lista.value);
+        datos.append("ligero", "1");
+        try {
+            await guardarTarea(lista.dataset.url, datos);
+            anterior = lista.value;
+        } catch (e) {
+            lista.value = anterior;
+            window.alert(e.message || "No se pudo guardar.");
+        }
+        lista.disabled = false;
     });
 });
 </script>
