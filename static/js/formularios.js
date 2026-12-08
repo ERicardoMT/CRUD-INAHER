@@ -23,6 +23,19 @@
         if (caja) caja.querySelectorAll(".px-error").forEach(function (aviso) { aviso.hidden = true; });
     }
 
+    // Números con tope de dígitos (data-digitos, sin contar los decimales): no deja escribir de más
+    function recortar(e) {
+        const campo = e.target;
+        if (!campo.dataset || !campo.dataset.digitos) return;
+        const partes = String(campo.value).split(".");
+        const maximo = Number(campo.dataset.digitos);
+        if (partes[0].length > maximo) {
+            partes[0] = partes[0].slice(0, maximo);
+            campo.value = partes.join(".");
+        }
+    }
+
+    document.addEventListener("input", recortar);
     document.addEventListener("input", revisar);
     document.addEventListener("change", revisar);
 })();

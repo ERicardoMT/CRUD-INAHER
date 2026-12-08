@@ -70,7 +70,7 @@
     {% for t in tarjetas %}
     <a href="?ver={{ t.clave }}&orden={{ orden }}" class="stat-card stat-card-link tono-{{ t.tono }}{% if t.clave == filtro %} is-active{% endif %}"{% if t.clave == filtro %} aria-current="true"{% endif %}>
         <div class="stat-card-top">
-            <span>{{ t.emoji }} {{ t.titulo }}</span>
+            <span>{{ t.titulo }}</span>
             <strong>{{ t.valor }}</strong>
             <span class="stat-icon"><i class="bi {{ t.icono }}"></i></span>
         </div>

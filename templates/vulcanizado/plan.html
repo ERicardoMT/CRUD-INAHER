@@ -40,31 +40,14 @@
         <div>Ciclo del par: <b>{{ calculo.ciclo|floatformat:"-1" }} min</b> ({{ a.modelo }} {{ a.tiempo_entero }} + {{ b.modelo }} {{ b.tiempo_entero }})</div>
         <div>{{ minutos }} min de prensa ÷ {{ calculo.ciclo|floatformat:"-1" }} = <b>{{ calculo.tandadas }} tandadas de cada uno</b></div>
         <div class="px-ambar fw-bold">Manda: {{ calculo.manda.modelo }} (es el que más tarda)</div>
+        {% if calculo.catalogo_a or calculo.catalogo_b %}<div>El molde con «Tandadas» en su catálogo usa las suyas, no esta cuenta.</div>{% endif %}
     </section>
     {% endif %}
     <section class="px-objetivos">
-        <div class="px-objetivo">
-            <span>{{ a.modelo }}</span>
-            {% if manual.1 %}
-            <label class="d-block" style="font-size:11.5px">Objetivo a mano (pz)</label>
-            <input type="number" name="objetivo_1" min="0" inputmode="numeric" value="{{ objetivos.1|default_if_none:'' }}" aria-label="Objetivo de {{ a.modelo }}">
-            {% else %}
-            <strong>{{ objetivos.1 }} <small>pz</small></strong>
-            <small>{{ calculo.tandadas }} tandadas × {{ a.piezas_tandada }} pz</small>
-            {% endif %}
-        </div>
-        <div class="px-objetivo es-teal">
-            <span>{{ b.modelo }}</span>
-            {% if manual.2 %}
-            <label class="d-block" style="font-size:11.5px">Objetivo a mano (pz)</label>
-            <input type="number" name="objetivo_2" min="0" inputmode="numeric" value="{{ objetivos.2|default_if_none:'' }}" aria-label="Objetivo de {{ b.modelo }}">
-            {% else %}
-            <strong>{{ objetivos.2 }} <small>pz</small></strong>
-            <small>{{ calculo.tandadas }} tandadas × {{ b.piezas_tandada }} pz</small>
-            {% endif %}
-        </div>
+        {% include "vulcanizado/_objetivo.html" with m=a orden=1 clase="" objetivo=objetivos.1 a_mano=manual.1 tandadas=calculo.tandadas_a catalogo=calculo.catalogo_a %}
+        {% include "vulcanizado/_objetivo.html" with m=b orden=2 clase=" es-teal" objetivo=objetivos.2 a_mano=manual.2 tandadas=calculo.tandadas_b catalogo=calculo.catalogo_b %}
     </section>
-    <p class="px-ayuda text-center">Si un molde no tiene su tiempo de vulcanizado (o sus piezas por tandada), aquí escribes el pronóstico a mano.</p>
+    <p class="px-ayuda text-center">Las tandadas salen del catálogo de cada molde; si no las tiene, de la cuenta de la prensa. Si no hay tandadas ni tiempo de vulcanizado (o faltan las piezas por tandada), aquí escribes el pronóstico a mano.</p>
     {% endif %}
 
     <button type="submit" name="accion" value="mandar" class="px-btn es-teal"{% if not a or not b %} disabled{% endif %}>

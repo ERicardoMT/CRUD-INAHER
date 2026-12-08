@@ -18,6 +18,13 @@ from django.utils import timezone
 from pedidos.models import max_5mb
 
 MINUTOS_PRENSA = 420
+# Tope de dígitos al capturar un molde (en el gramaje, sin contar el decimal)
+DIGITOS = {"num_moldes": 4, "tandadas": 3, "piezas_tandada": 3, "gramaje_g": 5}
+
+
+def cabe(campo, valor):
+    """¿El valor respeta el tope de dígitos del campo?"""
+    return valor is None or campo not in DIGITOS or valor < 10 ** DIGITOS[campo]
 FOTO = dict(validators=[FileExtensionValidator(["jpg", "jpeg", "png", "webp"]), max_5mb], blank=True)
 
 
@@ -44,6 +51,9 @@ class Molde(models.Model):
     condicion = models.CharField(max_length=10, choices=Condicion.choices, default=Condicion.NUEVO, verbose_name="Condición")
     num_moldes = models.PositiveSmallIntegerField(null=True, blank=True, verbose_name="Número de moldes")
     piezas_tandada = models.PositiveSmallIntegerField(null=True, blank=True, verbose_name="Piezas por tandada")
+    # Tandadas del día para este molde (columna «Tandadas» del Excel de Marcos): si está, el
+    # pronóstico la usa en lugar de la cuenta de la prensa
+    tandadas = models.PositiveSmallIntegerField(null=True, blank=True, verbose_name="Tandadas")
     tiempo_min = models.DecimalField(max_digits=5, decimal_places=1, null=True, blank=True,
                                      verbose_name="Tiempo de vulcanizado (min)")
     gramaje_g = models.DecimalField(max_digits=7, decimal_places=1, null=True, blank=True, verbose_name="Gramaje (g)")
@@ -95,6 +105,8 @@ class Molde(models.Model):
         partes = []
         if self.piezas_tandada:
             partes.append(f"{self.piezas_tandada} pz por tandada")
+        if self.tandadas:
+            partes.append(f"{self.tandadas} tandada{'s' if self.tandadas != 1 else ''}")
         if self.tiempo_min is not None:
             partes.append(f"vulcaniza en {self.tiempo_entero} min")
         return " · ".join(partes) or "Sin datos de tandada ni tiempo"
@@ -108,20 +120,23 @@ class Molde(models.Model):
 
 def pronostico(molde_a, molde_b, minutos=MINUTOS_PRENSA):
     """
-    Una prensa, los dos moldes se alternan: ciclo del par = vulcanizado A + vulcanizado B.
-    Tandadas de cada uno = minutos de prensa ÷ ciclo (sin decimales). Objetivo = tandadas × piezas.
+    Tandadas de cada molde: las de su catálogo (campo «Tandadas»). Si el molde no las tiene, las de la
+    prensa: una prensa y los dos se alternan, ciclo del par = vulcanizado A + vulcanizado B, y
+    tandadas = minutos de prensa ÷ ciclo (sin decimales). Objetivo = tandadas × piezas por tandada.
     Devuelve None en lo que no se puede calcular (Marcos lo escribe a mano).
     """
-    if not (molde_a and molde_b) or molde_a.tiempo_min is None or molde_b.tiempo_min is None:
-        return {"ciclo": None, "tandadas": None, "manda": None, "a": None, "b": None}
-    ciclo = molde_a.tiempo_min + molde_b.tiempo_min
-    tandadas = int(minutos // ciclo) if ciclo else 0
-    manda = molde_a if molde_a.tiempo_min >= molde_b.tiempo_min else molde_b
-    return {
-        "ciclo": ciclo, "tandadas": tandadas, "manda": manda,
-        "a": tandadas * molde_a.piezas_tandada if molde_a.piezas_tandada else None,
-        "b": tandadas * molde_b.piezas_tandada if molde_b.piezas_tandada else None,
-    }
+    calculo = {"ciclo": None, "tandadas": None, "manda": None}
+    if molde_a and molde_b and molde_a.tiempo_min is not None and molde_b.tiempo_min is not None:
+        ciclo = molde_a.tiempo_min + molde_b.tiempo_min
+        calculo.update(ciclo=ciclo, tandadas=int(minutos // ciclo) if ciclo else 0,
+                       manda=molde_a if molde_a.tiempo_min >= molde_b.tiempo_min else molde_b)
+    for letra, molde in (("a", molde_a), ("b", molde_b)):
+        del_catalogo = bool(molde and molde.tandadas)
+        tandadas = molde.tandadas if del_catalogo else calculo["tandadas"]
+        calculo[f"tandadas_{letra}"] = tandadas
+        calculo[f"catalogo_{letra}"] = del_catalogo
+        calculo[letra] = tandadas * molde.piezas_tandada if tandadas is not None and molde.piezas_tandada else None
+    return calculo
 
 
 class PlanDia(models.Model):

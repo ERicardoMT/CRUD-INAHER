@@ -55,6 +55,21 @@ class VulcanizadoTests(TestCase):
         self.assertEqual((r["ciclo"], r["tandadas"], r["a"], r["b"], r["manda"]), (34, 12, 96, 60, self.m250))
         self.assertIsNone(pronostico(self.m250, self.sin_tiempo)["tandadas"])
 
+    def test_las_tandadas_del_catalogo_mandan_sobre_la_cuenta_de_la_prensa(self):
+        self.m250.tandadas = 9
+        r = pronostico(self.m250, self.mly80)
+        self.assertEqual((r["tandadas_a"], r["a"], r["catalogo_a"]), (9, 72, True))     # 9 × 8 pz
+        self.assertEqual((r["tandadas_b"], r["b"], r["catalogo_b"]), (12, 60, False))   # 420 ÷ 34 = 12 × 5 pz
+        self.sin_tiempo.tandadas = 10  # sin tiempo de vulcanizado ya no va a mano
+        self.assertEqual(pronostico(self.m250, self.sin_tiempo)["b"], 50)
+
+    def test_mandar_guarda_las_tandadas_de_cada_molde(self):
+        self.m250.tandadas = 9
+        self.m250.save()
+        plan = self.mandar()
+        self.assertEqual([(l.tandadas_plan, l.objetivo) for l in plan.lineas_ordenadas()], [(9, 72), (12, 60)])
+        self.assertContains(self.client.get(reverse("vulcanizado:plan")), "9 tandadas (del catálogo) × 8 pz")
+
     def test_plan_y_mandar(self):
         plan = self.mandar()
         self.assertTrue(plan.mandado)

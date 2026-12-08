@@ -19,7 +19,7 @@ from pedidos.fotos import comprimir_foto
 from pedidos.models import max_5mb
 
 from .excel import exportar_moldes, importar_fotos_zip, importar_moldes
-from .models import MINUTOS_PRENSA, LineaPlan, Molde, Observacion, PlanDia, lunes_de, pronostico
+from .models import DIGITOS, MINUTOS_PRENSA, LineaPlan, Molde, Observacion, PlanDia, cabe, lunes_de, pronostico
 
 ADMINISTRAR = "vulcanizado.administrar_vulcanizado"
 administra = permission_required(ADMINISTRAR, raise_exception=True)
@@ -98,7 +98,7 @@ def plan(request):
                     linea.molde = molde
                     linea.objetivo = objetivos[orden]
                     linea.objetivo_a_mano = calculo["a" if orden == 1 else "b"] is None and objetivos[orden] is not None
-                    linea.tandadas_plan = calculo["tandadas"]
+                    linea.tandadas_plan = calculo["tandadas_a" if orden == 1 else "tandadas_b"]
                     linea.save()
                 if accion == "mandar":
                     if not (a and b):
@@ -400,7 +400,7 @@ def estadisticas(request):
 class MoldeForm(forms.ModelForm):
     class Meta:
         model = Molde
-        fields = ["numero", "modelo", "condicion", "num_moldes", "piezas_tandada", "tiempo_min", "gramaje_g", "notas",
+        fields = ["numero", "modelo", "condicion", "num_moldes", "piezas_tandada", "tandadas", "tiempo_min", "gramaje_g", "notas",
                   "mis_notas", "foto_molde", "foto_individual", "foto_pieza", "observacion", "observacion_texto", "activo"]
         widgets = {"notas": forms.Textarea(attrs={"rows": 3}), "mis_notas": forms.Textarea(attrs={"rows": 3})}
         labels = {"observacion": "Observación del molde", "observacion_texto": "¿Cuál? (si es «Otro»)"}
@@ -415,6 +415,15 @@ class MoldeForm(forms.ModelForm):
                 campo.widget = forms.FileInput(attrs={"class": "px-input", "accept": "image/*"})
             else:
                 campo.widget.attrs["class"] = "px-input"
+        for nombre, digitos in DIGITOS.items():  # formularios.js no deja escribir más dígitos
+            self.fields[nombre].widget.attrs.update({"data-digitos": digitos, "min": 0})
+
+    def clean(self):
+        datos = super().clean()
+        for nombre, digitos in DIGITOS.items():
+            if not cabe(nombre, datos.get(nombre)):
+                self.add_error(nombre, f"Máximo {digitos} dígitos.")
+        return datos
 
     def _foto(self, nombre):
         archivo = self.cleaned_data.get(nombre)

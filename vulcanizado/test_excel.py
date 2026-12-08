@@ -102,8 +102,8 @@ class CatalogoExcelTests(TestCase):
         Molde.objects.create(modelo="DN-65", piezas_tandada=5, notas="Faltan pernos")
         _, hoja = self.exportar()
         self.assertEqual(hoja.max_row, 4)
-        hoja["G2"] = 180         # gramaje de M-250
-        hoja["F3"] = 15          # tiempo de MLY-80
+        hoja["H2"] = 180         # gramaje de M-250
+        hoja["G3"] = 15          # tiempo de MLY-80
         hoja.append([None, "NS-1", "Nuevo", 2, 6])
         salida = BytesIO()
         hoja.parent.save(salida)
@@ -125,6 +125,14 @@ class CatalogoExcelTests(TestCase):
         self.assertEqual((r["corregidos"], r["nuevos"], r["sin_cambio"]), (1, 0, 1))
         self.assertEqual(list(Molde.objects.order_by("numero").values_list("numero", "condicion", "piezas_tandada")),
                          [(7, "VIEJO", 4), (8, "NUEVO", 8)])
+
+    def test_tandadas_no_se_confunde_con_piezas_por_tandada(self):
+        filas = [["Modelo", "Piezas por tandada", "Tandadas"], ["ACD-9", 1, 9]]
+        importar_moldes(archivo(excel(filas)))
+        self.assertEqual(Molde.objects.values_list("piezas_tandada", "tandadas").get(), (1, 9))
+        _, hoja = self.exportar()
+        titulos = [c.value for c in hoja[1]]
+        self.assertEqual(hoja.cell(row=2, column=titulos.index("Tandadas") + 1).value, 9)
 
     def test_sin_numero_el_mismo_modelo_dos_veces_son_dos_moldes(self):
         filas = [["Modelo", "Condición"], ["IVH-3", "Viejo"], ["IVH-3", "Nuevo"]]
@@ -189,6 +197,22 @@ class CatalogoExcelTests(TestCase):
         self.assertTrue(molde.foto_individual and molde.foto_pieza)
         self.assertNotEqual(molde.foto_molde.name, vieja)
         self.assertFalse(molde.foto_molde.storage.exists(vieja))  # la reemplazada se borra del disco
+
+    def test_tope_de_digitos_en_la_ficha_y_al_importar(self):
+        datos = {"modelo": "M-250", "condicion": "NUEVO", "num_moldes": 12345, "tandadas": 1000,
+                 "piezas_tandada": 999, "gramaje_g": "99999.5"}
+        r = self.client.post(reverse("vulcanizado:molde_nuevo"), datos)
+        self.assertContains(r, "Máximo 4 dígitos.")
+        self.assertContains(r, "Máximo 3 dígitos.")
+        self.assertContains(r, 'data-digitos="5"')
+        self.assertFalse(Molde.objects.exists())
+        datos.update(num_moldes=9999, tandadas=999)
+        self.client.post(reverse("vulcanizado:molde_nuevo"), datos)
+        self.assertEqual(Molde.objects.values_list("num_moldes", "tandadas", "piezas_tandada").get(), (9999, 999, 999))
+
+        filas = [["Modelo", "Tandadas", "Piezas por tandada"], ["M-250", 1000, 8]]  # 1000 no cabe: no se cambia
+        importar_moldes(archivo(excel(filas)))
+        self.assertEqual(Molde.objects.values_list("tandadas", "piezas_tandada").get(), (999, 8))
 
     def test_ficha_con_foto_del_molde_individual_y_numero(self):
         molde = Molde.objects.create(modelo="M-250")

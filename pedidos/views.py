@@ -33,15 +33,15 @@ from core.roles import ADMIN_RUTAS, puede
 
 # Tarjetas de arriba del listado: al hacer clic filtran la tabla.
 TARJETAS = [
-    {"clave": "activos", "titulo": "Activos", "emoji": "📋", "icono": "bi-clipboard-check",
+    {"clave": "activos", "titulo": "Activos", "icono": "bi-clipboard-check",
      "tono": "blue", "texto": "Sin entregar"},
-    {"clave": "atrasados", "titulo": "Atrasados", "emoji": "🔴", "icono": "bi-exclamation-circle",
+    {"clave": "atrasados", "titulo": "Atrasados", "icono": "bi-exclamation-circle",
      "tono": "red", "texto": "Fecha vencida"},
-    {"clave": "sale_hoy", "titulo": "Salen hoy", "emoji": "🟠", "icono": "bi-calendar-event",
+    {"clave": "sale_hoy", "titulo": "Salen hoy", "icono": "bi-calendar-event",
      "tono": "amber", "texto": "Compromiso del día"},
-    {"clave": "detenidos", "titulo": "Detenidos", "emoji": "⛔", "icono": "bi-pause-circle",
+    {"clave": "detenidos", "titulo": "Detenidos", "icono": "bi-pause-circle",
      "tono": "gray", "texto": "Requieren atención"},
-    {"clave": "entregados", "titulo": "Enviados", "emoji": "🚚", "icono": "bi-truck",
+    {"clave": "entregados", "titulo": "Enviados", "icono": "bi-truck",
      "tono": "green", "texto": "Ya salieron"},
 ]
 

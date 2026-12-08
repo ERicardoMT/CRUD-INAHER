@@ -87,6 +87,9 @@
 
         app.querySelectorAll(".ml-chip.is-elegido").forEach(function (c) { c.classList.remove("is-elegido"); });
         chip.classList.add("is-elegido");
+        // El chip elegido queda a la vista en su barra, sin mover la página
+        const tira = chip.parentElement;
+        tira.scrollTo({ left: chip.offsetLeft - tira.offsetLeft - 14, behavior: suave ? "smooth" : "auto" });
         destino.classList.remove("is-resaltado");
         void destino.offsetWidth;  // reinicia la animación si se toca dos veces
         destino.classList.add("is-resaltado");

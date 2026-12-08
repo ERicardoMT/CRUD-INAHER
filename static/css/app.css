@@ -3723,7 +3723,19 @@ textarea.form-control {
 .aviso-naranja { color: #C2410C; font-weight: 600; }
 .aviso-rojo { color: #B91C1C; font-weight: 600; }
 
-.nota-pedido { font-style: italic; }
+/* Notas del pedido en Designación: remarcadas en amarillo para que no se pasen */
+.nota-pedido {
+    width: fit-content;
+    max-width: 100%;
+    margin-top: 3px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: #FEF08A;
+    color: #713F12;
+    font-style: italic;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
 
 .buscador-designacion { max-width: 260px; }
 

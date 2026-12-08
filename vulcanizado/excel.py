@@ -33,13 +33,14 @@ from openpyxl.worksheet.datavalidation import DataValidation
 
 from pedidos.fotos import comprimir_foto
 
-from .models import Molde
+from .models import Molde, cabe
 
 COLUMNAS = {
     "modelo": ["modelo", "molde", "clave", "producto"],
     "condicion": ["condicion", "estado del molde", "estado"],
     "num_moldes": ["numero de moldes", "no de moldes", "num moldes", "moldes", "cantidad de moldes", "cavidades"],
     "piezas_tandada": ["piezas por tandada", "pz por tandada", "pzas por tandada", "piezas tandada", "por tandada", "tandada"],
+    "tandadas": ["tandadas", "numero de tandadas", "no de tandadas", "num tandadas"],
     "tiempo_min": ["tiempo de vulcanizado", "tiempo vulcanizado", "tiempo", "minutos"],
     "gramaje_g": ["gramaje", "gramos", "peso"],
     "notas": ["notas", "nota", "observaciones", "observacion", "comentarios"],
@@ -55,7 +56,7 @@ FOTOS = ("foto_molde", "foto_individual", "foto_pieza")
 # Exportar: columnas y títulos en orden (los mismos que reconoce Importar)
 EXPORTAR = [
     ("numero", "#", 6), ("modelo", "Modelo", 18), ("condicion", "Condición", 11), ("num_moldes", "No. de moldes", 10),
-    ("piezas_tandada", "Piezas por tandada", 11), ("tiempo_min", "Tiempo de vulcanizado (min)", 13),
+    ("piezas_tandada", "Piezas por tandada", 11), ("tandadas", "Tandadas", 10), ("tiempo_min", "Tiempo de vulcanizado (min)", 13),
     ("gramaje_g", "Gramaje (g)", 10), ("notas", "Notas", 36), ("mis_notas", "Mis notas", 30),
     ("foto_molde", "Foto del molde", 16), ("foto_individual", "Foto del molde individual", 16),
     ("foto_pieza", "Foto de la pieza final", 16),
@@ -127,8 +128,8 @@ def exportar_moldes():
     columna = {campo: get_column_letter(i) for i, (campo, _, _) in enumerate(EXPORTAR, start=1)}
     for fila, molde in enumerate(Molde.objects.order_by("numero", "pk"), start=2):
         hoja.append([
-            molde.numero, molde.modelo, molde.get_condicion_display(), molde.num_moldes, molde.piezas_tandada,
-            molde.tiempo_min, molde.gramaje_g, molde.notas, molde.mis_notas,
+            molde.get_condicion_display() if campo == "condicion" else getattr(molde, campo)
+            for campo, _, _ in EXPORTAR if campo not in FOTOS
         ])
         pegadas = [_pegar_foto(hoja, getattr(molde, campo), f"{columna[campo]}{fila}") for campo in FOTOS]
         hoja.row_dimensions[fila].height = ALTO_FOTO * 0.8 if any(pegadas) else None
@@ -228,9 +229,11 @@ def _datos(columnas, valor):
     datos = {"modelo": str(valor("modelo") or "").strip()[:60]}
     if "condicion" in columnas and valor("condicion"):
         datos["condicion"] = CONDICIONES.get(_limpio(valor("condicion")), "NUEVO")
-    for campo, entero in (("num_moldes", True), ("piezas_tandada", True), ("tiempo_min", False), ("gramaje_g", False)):
-        if campo in columnas:
-            datos[campo] = _numero(valor(campo), entero)
+    for campo, entero in (("num_moldes", True), ("piezas_tandada", True), ("tandadas", True),
+                          ("tiempo_min", False), ("gramaje_g", False)):
+        numero = _numero(valor(campo), entero) if campo in columnas else None
+        if campo in columnas and cabe(campo, numero):  # con más dígitos de los permitidos, no se cambia
+            datos[campo] = numero
     for campo in ("notas", "mis_notas"):
         if campo in columnas:
             datos[campo] = str(valor(campo) or "").strip()

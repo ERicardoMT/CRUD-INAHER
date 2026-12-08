@@ -1,6 +1,6 @@
 {% extends "archivo/_ventana_base.html" %}
 
-{% block titulo %}⛔ Detener · {{ pedido.numero }}{% endblock %}
+{% block titulo %}Detener · {{ pedido.numero }}{% endblock %}
 
 {% block cuerpo %}
 <p class="small text-muted">Conserva su estatus ({{ pedido.get_estado_display }}); solo se marca como detenido.</p>

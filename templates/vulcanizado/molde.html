@@ -18,7 +18,7 @@
     <section class="px-card">
         <div class="px-grid-2">
             {% for campo in form %}
-            {% if campo.name in "numero modelo condicion num_moldes piezas_tandada tiempo_min gramaje_g" %}
+            {% if campo.name in "numero modelo condicion num_moldes piezas_tandada tandadas tiempo_min gramaje_g" %}
             <div>
                 <label class="px-label" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
                 {{ campo }}

@@ -40,7 +40,7 @@
     <p class="px-ayuda">
         <b>Exportar</b> baja el catálogo con las columnas que lee Importar{% if not total %}; con el catálogo vacío baja solo los encabezados: esa es la plantilla{% endif %}.
         <b>Importar</b> reconoce cada molde por su <b>#</b>: solo corrige lo que cambió y crea los renglones nuevos.
-        Columnas: # · Modelo · Condición · No. de moldes · Piezas por tandada · Tiempo de vulcanizado (min) · Gramaje (g) · Notas · Mis notas · Foto del molde · Foto del molde individual · Foto de la pieza final (las fotos, pegadas en su celda).
+        Columnas: # · Modelo · Condición · No. de moldes · Piezas por tandada · Tandadas · Tiempo de vulcanizado (min) · Gramaje (g) · Notas · Mis notas · Foto del molde · Foto del molde individual · Foto de la pieza final (las fotos, pegadas en su celda).
     </p>
     <p class="px-ayuda">
         <b>Fotos (ZIP)</b>: cada foto con el # del molde en el nombre: «7.jpg» o «7 molde.jpg» (foto del molde), «7 individual.jpg» (molde individual) y «7 pieza.jpg» (pieza final). También sirven carpetas «molde», «individual» y «pieza». Reemplazan la foto que ya tenía.
@@ -55,7 +55,7 @@
             {% elif m.faltante %}<span class="px-badge es-ambar">{{ m.faltante }}</span>
             {% else %}<span class="px-badge es-verde">Completo</span>{% endif %}
         </div>
-        <div class="px-sub">{{ m.get_condicion_display }} · {% if m.num_moldes %}{{ m.num_moldes }} molde{{ m.num_moldes|pluralize }}{% else %}Sin número de moldes{% endif %} · {% if m.piezas_tandada %}{{ m.piezas_tandada }} pz por tandada{% else %}falta piezas por tandada{% endif %}</div>
+        <div class="px-sub">{{ m.get_condicion_display }} · {% if m.num_moldes %}{{ m.num_moldes }} molde{{ m.num_moldes|pluralize }}{% else %}Sin número de moldes{% endif %} · {% if m.piezas_tandada %}{{ m.piezas_tandada }} pz por tandada{% else %}falta piezas por tandada{% endif %}{% if m.tandadas %} · {{ m.tandadas }} tandada{{ m.tandadas|pluralize }}{% endif %}</div>
         <div class="px-mini">{% if m.tiempo_min is None and m.gramaje_g is None %}Tiempo de vulcanizado y gramaje: falta capturarlos{% else %}{% if m.tiempo_min is not None %}{{ m.tiempo_entero }} min{% else %}falta tiempo{% endif %} · {% if m.gramaje_g is not None %}{{ m.gramaje_g|floatformat:"-1" }} g{% else %}falta gramaje{% endif %}{% endif %}</div>
         {% if m.notas %}<span class="px-nota d-inline-block" style="margin-top:6px">Notas: {{ m.notas|truncatechars:80 }}</span>{% endif %}
         {% if m.mis_notas %}<div class="px-mis-notas"><b>Mis notas (quien vulcaniza no las ve):</b>{{ m.mis_notas|truncatechars:120 }}</div>{% endif %}
