@@ -1,0 +1,17 @@
+{# Opciones en tarjetas (Rol, Vulcanizado): cada una con su nombre y lo que permite #}
+<fieldset class="roles-grupo{% if campo.errors %} has-errors{% endif %}">
+    <legend class="form-label">{{ titulo }}{% if obligatorio %} <span class="text-danger">*</span>{% endif %}</legend>
+    {% if ayuda %}<p class="form-text mt-0 mb-2">{{ ayuda }}</p>{% endif %}
+    <div class="roles-opciones">
+        {% for opcion in campo %}
+        <label class="rol-opcion">
+            {{ opcion.tag }}
+            <span>
+                <strong>{{ opcion.choice_label }}</strong>
+                <small>{% for clave, texto in descripciones.items %}{% if clave == opcion.data.value %}{{ texto }}{% endif %}{% endfor %}</small>
+            </span>
+        </label>
+        {% endfor %}
+    </div>
+    {% if campo.errors %}<div class="field-error">{{ campo.errors|striptags }}</div>{% endif %}
+</fieldset>

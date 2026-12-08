@@ -3,6 +3,7 @@
 //   data-franja      → encabezado de grupo: se ordena dentro de cada grupo
 //   data-anexo       → renglón que se despliega: viaja pegado al de arriba
 //   data-fila-ancha  → una sola celda a lo ancho: no se le ocultan columnas
+//   data-fijo        → se queda al final (TOTAL): no se ordena
 (() => {
     function leer(tipo, clave, defecto) {
         try { return JSON.parse(window[tipo].getItem(clave)) ?? defecto; } catch { return defecto; }
@@ -43,7 +44,9 @@
         const aparte = [];
         let tramo = { franja: null, bloques: [] };
         [...cuerpo.rows].forEach((fila) => {
-            if (fila.hasAttribute("data-franja")) {
+            if (fila.hasAttribute("data-fijo")) {
+                aparte.push(fila);
+            } else if (fila.hasAttribute("data-franja")) {
                 if (global) { aparte.push(fila); return; }
                 tramos.push(tramo);
                 tramo = { franja: fila, bloques: [] };

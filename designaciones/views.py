@@ -8,7 +8,7 @@ from datetime import timedelta
 from django.contrib import messages
 from django.core import serializers
 from django.db import transaction
-from django.db.models import Count, F, Max, Q
+from django.db.models import Count, F, Max
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
@@ -104,6 +104,12 @@ def _fragmentos(request):
         "tarjetas": render_to_string("designaciones/_tarjetas.html", datos, request=request),
         "carga": render_to_string("designaciones/_carga.html", datos, request=request),
     }
+
+
+@require_GET
+def actualizar(request):
+    """La pantalla lo pide sola cada rato: así se ve lo que palomean o anotan desde «Mi lista» sin recargar."""
+    return JsonResponse(_fragmentos(request))
 
 
 def _respuesta(request, mensaje=None):
@@ -565,7 +571,7 @@ def api_ruta_pedido(request):
     pedido = get_object_or_404(Pedido.objects.prefetch_related("partidas"), pk=pedido_id if pedido_id.isdigit() else 0)
     cargadas = dict(
         ItemDesignacion.objects.filter(pedido=pedido, partida__isnull=False)
-        .filter(reglas.Q_ACTIVA | Q(fecha_cierre__isnull=False))  # sin las copias que deja Nuevo día
+        .filter(reglas.Q_REAL)
         .values_list("partida").annotate(n=Count("pk"))
     )
     alerta = pedido.alerta_estado

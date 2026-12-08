@@ -308,15 +308,23 @@ body {
     font-weight: 700;
 }
 
+/* Solo con − y + (no se escribe): así no se capturan cantidades por error */
 .ml-numero {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     width: 80px;
     height: 52px;
     border: 1px solid var(--ml-borde);
     border-radius: 12px;
+    background: #FFFFFF;
     font-size: 22px;
     font-weight: 800;
-    text-align: center;
+    user-select: none;
 }
+
+.ml-paso { touch-action: manipulation; }   /* toques seguidos sin zoom de doble toque */
+.ml-paso:disabled { opacity: .45; }
 
 /* ---------- terminadas y vacío ---------- */
 .ml-terminadas {

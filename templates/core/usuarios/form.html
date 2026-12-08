@@ -27,32 +27,39 @@
             {% endif %}
         </div>
 
-        <fieldset class="roles-grupo{% if form.rol.errors %} has-errors{% endif %}">
-            <legend class="form-label">Rol <span class="text-danger">*</span></legend>
-            <div class="roles-opciones">
-                {% for opcion in form.rol %}
-                <label class="rol-opcion">
-                    {{ opcion.tag }}
-                    <span>
-                        <strong>{{ opcion.choice_label }}</strong>
-                        <small>{% for clave, texto in roles.items %}{% if clave == opcion.data.value %}{{ texto }}{% endif %}{% endfor %}</small>
-                    </span>
-                </label>
-                {% endfor %}
-            </div>
-            {% if form.rol.errors %}<div class="field-error">{{ form.rol.errors|striptags }}</div>{% endif %}
-        </fieldset>
+        {% include "core/usuarios/_opciones.html" with campo=form.rol titulo="Rol" obligatorio=True descripciones=roles ayuda="" %}
 
         <div class="form-grid" id="cajaPersona">
             {% include "pedidos/_campo.html" with field=form.persona ayuda=form.persona.help_text %}
         </div>
 
-        <div class="form-check my-3">
-            {{ form.puede_enviar }}
-            <label class="form-check-label" for="{{ form.puede_enviar.id_for_label }}">
-                <strong>Puede enviar</strong> · autoriza el módulo Envíos
-            </label>
-            <div class="form-text">{{ form.puede_enviar.help_text }}</div>
+        {# Módulos aparte del rol: al trabajador le salen en su celular junto a «Mi lista de hoy» #}
+        <div class="modulos-usuario" data-modulos>
+            <span class="form-label d-block">Módulos</span>
+            <div class="modulos-fila">
+                <div class="dropdown">
+                    <button type="button" class="btn-outline-inaher dropdown-toggle" data-bs-toggle="dropdown"
+                            data-bs-auto-close="outside" aria-expanded="false">
+                        <i class="bi bi-grid"></i> Módulos <span class="modulos-cuenta" data-modulos-cuenta></span>
+                    </button>
+                    <div class="dropdown-menu modulos-menu">
+                        {% for campo, icono in form.modulos %}
+                        <label class="modulo-opcion" for="{{ campo.id_for_label }}">
+                            <i class="bi {{ icono }} modulo-icono" aria-hidden="true"></i>
+                            <span class="modulo-texto"><strong>{{ campo.label }}</strong><small>{{ campo.help_text }}</small></span>
+                            <span class="form-check form-switch m-0">{{ campo }}</span>
+                        </label>
+                        {% endfor %}
+                        <p class="modulos-nota">Al trabajador le aparecen en su celular junto a «Mi lista de hoy». El rol Administrador siempre los tiene.</p>
+                    </div>
+                </div>
+                <div class="modulos-elegidos">
+                    {% for campo, icono in form.modulos %}
+                    <span class="modulo-chip" data-chip="{{ campo.name }}"{% if not campo.value %} hidden{% endif %}><i class="bi {{ icono }}"></i> {{ campo.label }}</span>
+                    {% endfor %}
+                    <span class="modulos-ninguno" data-ninguno>Ninguno</span>
+                </div>
+            </div>
         </div>
 
         <div class="form-footer">
@@ -74,6 +81,23 @@
     }
     document.querySelectorAll('input[name="rol"]').forEach(function (r) { r.addEventListener("change", revisar); });
     revisar();
+})();
+
+// Botón «Módulos»: junto al botón se ven los que quedaron prendidos
+(function () {
+    const caja = document.querySelector("[data-modulos]");
+    if (!caja) return;
+    function pintar() {
+        let prendidos = 0;
+        caja.querySelectorAll("[data-modulo]").forEach(function (campo) {
+            caja.querySelector('[data-chip="' + campo.name + '"]').hidden = !campo.checked;
+            if (campo.checked) prendidos += 1;
+        });
+        caja.querySelector("[data-modulos-cuenta]").textContent = prendidos ? "· " + prendidos : "";
+        caja.querySelector("[data-ninguno]").hidden = prendidos > 0;
+    }
+    caja.addEventListener("change", pintar);
+    pintar();
 })();
 </script>
 {% endblock %}

@@ -91,6 +91,37 @@ class UsuariosTests(TestCase):
         self.assertTrue(denisse.has_perm("designaciones.imprimir_designacion"))
         self.assertFalse(denisse.has_perm("designaciones.palomear_designacion"))
 
+    def test_boton_modulos_envios_y_vulcanizado(self):
+        r = self.client.get(reverse("core:usuario_nuevo"))
+        self.assertContains(r, "Módulos")
+        self.assertContains(r, 'data-modulo="puede_enviar"')
+        self.assertContains(r, 'data-modulo="vulcaniza"')
+
+        # Trabajador con los dos módulos: en su celular le salen Envíos y Vulcanizado junto a su lista
+        self.alta(puede_enviar="on", vulcaniza="on")
+        ernesto = User.objects.get(username="ernesto")
+        self.assertTrue(ernesto.has_perm("envios.puede_enviar"))
+        self.assertTrue(ernesto.has_perm("vulcanizado.capturar_vulcanizado"))
+        self.assertRegex(self.client.get(reverse("core:usuario_editar", args=[ernesto.pk])).content.decode(),
+                         r'name="vulcaniza"[^>]*checked')
+        self.client.force_login(ernesto)
+        lista = self.client.get(reverse("mi_lista"))
+        self.assertContains(lista, reverse("envios:hoy"))
+        self.assertContains(lista, reverse("vulcanizado:captura"))
+
+        # Al apagarlo se le quita
+        self.client.force_login(self.admin)
+        self.client.post(reverse("core:usuario_editar", args=[ernesto.pk]), {
+            "username": "ernesto", "first_name": "Ernesto", "rol": TRABAJADOR, "puede_enviar": "on",
+        })
+        ernesto = User.objects.get(pk=ernesto.pk)  # sin la caché de permisos
+        self.assertTrue(ernesto.has_perm("envios.puede_enviar"))
+        self.assertFalse(ernesto.has_perm("vulcanizado.capturar_vulcanizado"))
+
+        # El Administrador ya tiene Envíos por su rol: no se guarda aparte
+        self.alta(username="victor", first_name="Víctor", rol=ADMINISTRADOR, puede_enviar="on")
+        self.assertFalse(User.objects.get(username="victor").user_permissions.exists())
+
     def test_validaciones(self):
         self.alta(username="con espacio")
         self.alta(username="corta", password1="123", password2="123")

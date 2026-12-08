@@ -5,6 +5,7 @@ app_name = "designaciones"
 
 urlpatterns = [
     path("", views.designacion_hoy, name="hoy"),
+    path("actualizar/", views.actualizar, name="actualizar"),
     path("tarea/agregar/", views.agregar_item, name="agregar_item"),
     path("tarea/<int:pk>/check/", views.toggle_item_hecho, name="toggle_hecho"),
     path("tarea/<int:pk>/campo/", views.guardar_campo, name="guardar_campo"),

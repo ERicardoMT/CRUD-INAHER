@@ -299,12 +299,64 @@ class NuevoDiaTests(BaseDesignacion):
         self.assertEqual(activas[0].operacion_detallada_id, tarea.operacion_detallada_id)
         self.assertFalse(ItemDesignacion.objects.filter(pk=copia.pk).exists())
 
+    def test_lo_borrado_no_cuenta_en_eficiencia(self):
+        """La copia sin terminar que deja Nuevo día no cuenta; si se borra la tarea, ya no sale en ningún día."""
+        from eficiencia import calculos
+
+        partida = self.p5136.partidas.first()
+        hecha = self.tarea(self.cortar, 20, self.p5136, partida, quien=self.vilchis, min_real=Decimal("15"))
+        hecha.poner_check(True)
+        pendiente = self.tarea(self.carear, 20, self.p5136, partida, paso=2, quien=self.noe)
+        manana, *_ = cerrar_dia()
+        self.assertEqual([t.pk for t in calculos.tareas_del_dia(self.hoy)], [hecha.pk])
+
+        viva = next(t for t in reglas.tareas_activas() if t.operacion_detallada_id == self.carear.pk)
+        self.assertEqual([t.pk for t in calculos.tareas_del_dia(manana)], [viva.pk])
+        self.client.post(reverse("designaciones:eliminar_item", args=[viva.pk]))
+        self.assertFalse(calculos.tareas_del_dia(manana).exists())
+        self.assertFalse(calculos.tareas_reales().filter(operacion_detallada=self.carear).exists())
+        self.assertTrue(ItemDesignacion.objects.filter(pk=pendiente.pk).exists())  # la copia vieja sigue, pero no cuenta
+        self.assertEqual(calculos.eficiencia_por_persona(self.hoy, manana)[0]["tareas"], 1)  # Vilchis, la ✓
+
     def test_vacia_moldes(self):
         self.dia.molde_1, self.dia.molde_2 = "M-338", "SPORT"
         self.dia.save()
         siguiente, *_ = cerrar_dia()
         nuevo = DesignacionDia.objects.get(fecha=siguiente)
         self.assertEqual((nuevo.molde_1, nuevo.molde_2), ("", ""))
+
+
+class CargaPorPersonaTests(BaseDesignacion):
+
+    def test_se_llena_con_hechas_y_con_la_palomita(self):
+        t = self.tarea(self.carear, 20, self.p5136, self.p5136.partidas.first(), quien=self.noe)  # 41 min
+        ajax = {"HTTP_X_REQUESTED_WITH": "XMLHttpRequest"}
+        r = self.client.post(reverse("designaciones:guardar_campo", args=[t.pk]),
+                             {"campo": "piezas_hechas", "valor": "10"}, **ajax)
+        noe = next(f for f in r.context["carga"] if f["operario"] == self.noe)
+        self.assertEqual((noe["hechos"], noe["pct"]), (21, 51))  # 41 − 20 restantes
+
+        r = self.client.post(reverse("designaciones:toggle_hecho", args=[t.pk]), **ajax)
+        self.assertIn("width: 100%", r.json()["carga"])
+        noe = next(f for f in r.context["carga"] if f["operario"] == self.noe)
+        self.assertEqual((noe["hechos"], noe["pct"]), (41, 100))
+
+
+class FiltrosConLoDeDesignacionTests(BaseDesignacion):
+    """Eficiencia y Por operación: los filtros solo ofrecen lo que hay en Designación diaria."""
+
+    def test_solo_opciones_de_las_tareas(self):
+        self.tarea(self.cortar, 4, self.p5135, quien=self.noe, maquina=self.sierra)
+        for url in (reverse("eficiencia:tareas"), reverse("lista_trabajo:lista")):
+            selects = {s["nombre"]: [texto for _, texto in s["opciones"]] for s in self.client.get(url).context["selects"]}
+            self.assertEqual(selects["quien"], ["Noe"])
+            self.assertEqual(selects["madre"], ["Cortar en sierra cinta"])
+            self.assertEqual(selects["detallada"], [self.cortar.nombre])
+            self.assertEqual(selects["maquina"], ["Sierra cinta universal"])
+
+        # Lo ya elegido no se pierde aunque no tenga tareas
+        r = self.client.get(reverse("eficiencia:tareas"), {"quien": self.angel.pk})
+        self.assertEqual([t for _, t in r.context["selects"][0]["opciones"]], ["Angel", "Noe"])
 
 
 class PedidosDesdeDesignacionTests(BaseDesignacion):

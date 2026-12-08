@@ -26,5 +26,6 @@ urlpatterns = [
     path("eficiencia/", include("eficiencia.urls")),
     path("por-operacion/", include("lista_trabajo.urls")),
     path("vulcanizado/", include("vulcanizado.urls")),
+    path("borrados/", include("borrados.urls")),
     re_path(rf"^{settings.MEDIA_URL.lstrip('/')}(?P<path>.*)$", foto_subida),
 ]

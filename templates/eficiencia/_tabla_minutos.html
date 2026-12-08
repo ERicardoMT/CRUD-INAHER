@@ -1,5 +1,5 @@
 <div class="table-responsive">
-    <table class="table-designacion tabla-pedidos tabla-efic align-middle">
+    <table class="table-designacion tabla-pedidos tabla-efic align-middle" data-tabla="{{ nombre_tabla|default:'efic-minutos' }}">
         <thead>
             <tr>
                 <th>{{ ver_titulo }}</th>
@@ -28,7 +28,7 @@
                 <td data-label="Min hechos ✓" class="text-end">{{ g.hechos }}</td>
                 <td data-label="Min restantes" class="text-end">{{ g.restantes }}</td>
                 {% if con_turno %}
-                <td data-label="Ocupado del turno">
+                <td data-label="Ocupado del turno" data-orden="{{ g.pct|default_if_none:'' }}">
                     {% if g.pct is not None %}
                     <div class="efic-barra{% if g.pct > 100 %} is-excedido{% endif %}" title="{{ g.pct }} % del turno" role="img" aria-label="{{ g.pct }} % del turno"><span style="width: {{ g.ancho }}%"></span></div>
                     {% endif %}
@@ -38,7 +38,7 @@
             {% empty %}
             <tr><td colspan="8" class="text-center text-muted py-4">No hay tareas.</td></tr>
             {% endfor %}
-            <tr class="fila-pedido efic-total">
+            <tr class="fila-pedido efic-total" data-fijo>
                 <td data-label="">TOTAL</td>
                 <td data-label="Tareas" class="text-end">{{ total.tareas }}</td>
                 <td data-label="Piezas" class="text-end">{{ total.piezas }}</td>

@@ -7,12 +7,11 @@ Abajo, el mismo interruptor para quien vulcaniza (captura el reporte del día).
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import permission_required
-from django.contrib.auth.models import Permission
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from .acceso import ENVIAR, VULCANIZAR
-from .usuarios import GESTIONAR, ROLES, rol_de
+from .usuarios import GESTIONAR, ROLES, permiso_de, rol_de
 
 User = get_user_model()
 INTERRUPTORES = {
@@ -20,11 +19,6 @@ INTERRUPTORES = {
     "vulcanizar": (VULCANIZAR, "Vulcaniza"),
 }
 solo_administra = permission_required(GESTIONAR, raise_exception=True)
-
-
-def _permiso(completo):
-    app, codename = completo.split(".")
-    return Permission.objects.get(content_type__app_label=app, codename=codename)
 
 
 @solo_administra
@@ -54,7 +48,7 @@ def cambiar(request, pk, clave):
     if user.is_superuser:
         messages.info(request, f"«{user.username}» es superusuario: siempre puede.")
         return redirect("core:permisos_piso")
-    permiso = _permiso(completo)
+    permiso = permiso_de(completo)
     if user.user_permissions.filter(pk=permiso.pk).exists():
         user.user_permissions.remove(permiso)
         messages.success(request, f"{user.get_full_name() or user.username} ya no tiene «{nombre}».")

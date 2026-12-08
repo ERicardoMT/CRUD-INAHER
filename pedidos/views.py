@@ -23,6 +23,7 @@ from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
 from .catalogo import modelos_catalogo
+from borrados.servicios import mandar_a_borrados
 from eficiencia.calculos import COLUMNAS_COSTO, VER_COSTOS, costos_de, poner_costos
 from .forms import EntregaForm, PartidaFormSet, PedidoForm, mensaje_numero_ocupado, AdjuntoForm, DetenerForm
 from .models import Cliente, Entrega, EntregaPartida, MovimientoPedido, Pedido, porcentaje, texto_seguro, AdjuntoPedido
@@ -419,9 +420,8 @@ def _ids_seleccionados(request):
 
 def eliminar_pedidos(request, pk=None):
     """
-    Eliminar = borrar por completo (no queda en Histórico).
-    Regla: solo si no tiene ninguna ✓ en la designación; si ya tiene avance se ofrece Archivar.
-    Pide confirmar y deja en la bitácora quién lo eliminó.
+    Eliminar = sale de todos lados (Pedidos, Designación, Eficiencia, Archivo, Envíos), con todas sus tareas,
+    y pasa a Borrados, de donde se puede restaurar. Pide confirmar y deja en la bitácora quién lo eliminó.
     """
     ids = [pk] if pk else _ids_seleccionados(request)
     pedidos = list(Pedido.objects.filter(pk__in=ids).select_related("cliente").prefetch_related("partidas"))
@@ -429,37 +429,27 @@ def eliminar_pedidos(request, pk=None):
         messages.warning(request, "No seleccionaste ningún pedido.")
         return volver(request)
 
-    con_avance = [p for p in pedidos if p.tiene_avance()]
-    eliminables = [p for p in pedidos if p not in con_avance]
-
     if request.method == "POST" and request.POST.get("confirmar") == "1":
         quien = quien_hace(request)
         if not quien:
             messages.error(request, "Escribe quién elimina el pedido (queda en la bitácora).")
-        elif eliminables:
+        else:
             with transaction.atomic():
-                for p in eliminables:
+                for p in pedidos:
                     MovimientoPedido.objects.create(
                         accion=MovimientoPedido.Accion.ELIMINADO,
                         pedido_numero=p.numero,
                         detalle=f"{p.cliente or 'Sin cliente'} · {p.descripcion}"[:255],
                         usuario=quien,
                     )
-                    # Sus tareas no tienen ✓ (regla), así que salen también de la designación
-                    p.items_designacion.all().delete()
-                    p.delete()
-            numeros = ", ".join(p.numero for p in eliminables)
-            messages.success(request, f"Se eliminó {len(eliminables)} pedido(s): {numeros}.")
-            if con_avance:
-                messages.warning(
-                    request,
-                    "No se eliminaron por tener avance: " + ", ".join(p.numero for p in con_avance) + ". Archívalos en su lugar.",
-                )
+                    mandar_a_borrados(p, quien)
+            numeros = ", ".join(p.numero for p in pedidos)
+            messages.success(request, f"Se mandó a Borrados {len(pedidos)} pedido(s): {numeros}.")
             return redirect("pedidos:lista")
 
     return render(request, "pedidos/pedido_confirm_delete.html", {
-        "eliminables": eliminables,
-        "con_avance": con_avance,
+        "pedidos": pedidos,
+        "con_avance": [p for p in pedidos if p.tiene_avance()],
         "total": len(pedidos),
         "next": request.POST.get("next") or request.GET.get("next") or "",
         "quien_sesion": quien_hace(request) if request.user.is_authenticated else "",

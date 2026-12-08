@@ -83,22 +83,29 @@ def _encabezado(request, dia, pestana):
     }
 
 
-def selects_filtros(elegidos):
-    """Opciones de los 4 filtros (las dadas de baja salen marcadas)."""
-    def baja(activo):
-        return "" if activo else " (baja)"
+# Filtro: (etiqueta, catálogo, campo de activo, orden)
+CATALOGOS_FILTRO = {
+    "quien": ("Persona", Operario, "activo", ("-activo", "nombre")),
+    "madre": ("Operación madre", OperacionMadre, "activa", ("-activa", "nombre")),
+    "detallada": ("Operación detallada", OperacionDetallada, "activa", ("madre__nombre", "nombre")),
+    "maquina": ("Máquina", Maquina, "activa", ("-activa", "nombre")),
+}
 
-    return [
-        {"nombre": "quien", "etiqueta": "Persona", "elegido": elegidos["quien"],
-         "opciones": [(o.pk, o.nombre + baja(o.activo)) for o in Operario.objects.order_by("-activo", "nombre")]},
-        {"nombre": "madre", "etiqueta": "Operación madre", "elegido": elegidos["madre"],
-         "opciones": [(m.pk, m.nombre + baja(m.activa)) for m in OperacionMadre.objects.order_by("-activa", "nombre")]},
-        {"nombre": "detallada", "etiqueta": "Operación detallada", "elegido": elegidos["detallada"],
-         "opciones": [(d.pk, d.nombre + baja(d.activa))
-                      for d in OperacionDetallada.objects.order_by("madre__nombre", "nombre")]},
-        {"nombre": "maquina", "etiqueta": "Máquina", "elegido": elegidos["maquina"],
-         "opciones": [(m.pk, m.nombre + baja(m.activa)) for m in Maquina.objects.order_by("-activa", "nombre")]},
-    ]
+
+def selects_filtros(elegidos, tareas):
+    """
+    Opciones de los 4 filtros: solo lo que aparece en esas tareas de Designación (y lo ya elegido,
+    para que no se pierda). Las dadas de baja salen marcadas.
+    """
+    selects = []
+    for clave, (etiqueta, modelo, activo, orden) in CATALOGOS_FILTRO.items():
+        usados = set(tareas.values_list(calculos.FILTROS[clave], flat=True))
+        if elegidos[clave].isdigit():
+            usados.add(int(elegidos[clave]))
+        opciones = [(o.pk, o.nombre + ("" if getattr(o, activo) else " (baja)"))
+                    for o in modelo.objects.filter(pk__in=usados).order_by(*orden)]
+        selects.append({"nombre": clave, "etiqueta": etiqueta, "elegido": elegidos[clave], "opciones": opciones})
+    return selects
 
 
 # ---------------------------------------------------------------- pestañas
@@ -111,7 +118,7 @@ def tareas(request):
         **_encabezado(request, dia, "tareas"),
         "tareas": lista,
         "tarjetas": tarjetas,
-        "selects": selects_filtros(elegidos),
+        "selects": selects_filtros(elegidos, calculos.tareas_del_dia(dia)),
     })
 
 

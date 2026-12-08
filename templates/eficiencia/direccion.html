@@ -11,7 +11,7 @@
         <section class="efic-panel efic-panel-ancho">
             <h3>Carga de la semana · minutos pendientes contra capacidad</h3>
             <div class="table-responsive">
-                <table class="table-designacion tabla-pedidos tabla-efic align-middle">
+                <table class="table-designacion tabla-pedidos tabla-efic align-middle" data-tabla="efic-carga">
                     <thead>
                         <tr>
                             <th>Sale</th><th class="text-end">Pedidos</th><th class="text-end">Min pendientes</th>
@@ -21,7 +21,7 @@
                     <tbody>
                         {% for r in carga %}
                         <tr class="fila-pedido">
-                            <td data-label="Sale"><strong>{% if r.es_dia %}{{ r.sale|date:"D d/m" }}{% else %}{{ r.sale }}{% endif %}</strong></td>
+                            <td data-label="Sale" data-orden="{{ forloop.counter }}"><strong>{% if r.es_dia %}{{ r.sale|date:"D d/m" }}{% else %}{{ r.sale }}{% endif %}</strong></td>
                             <td data-label="Pedidos" class="text-end">{{ r.pedidos }}</td>
                             <td data-label="Min pendientes" class="text-end">{{ r.pendientes }}</td>
                             <td data-label="Min acumulados" class="text-end">{{ r.acumulados }}</td>
@@ -41,7 +41,7 @@
         <section class="efic-panel">
             <h3>Faltan de medir · {{ faltan|length }} de {{ total_operaciones }} operaciones no tienen tiempo</h3>
             <div class="table-responsive efic-scroll">
-                <table class="table-designacion tabla-pedidos tabla-efic align-middle">
+                <table class="table-designacion tabla-pedidos tabla-efic align-middle" data-tabla="efic-faltan">
                     <thead><tr><th>Operación detallada sin tiempo</th><th>Operación madre</th><th class="text-end">Tareas hoy</th></tr></thead>
                     <tbody>
                         {% for f in faltan %}
@@ -62,7 +62,7 @@
         <section class="efic-panel">
             <h3>Costo de mano de obra y máquina por pedido</h3>
             <div class="table-responsive efic-scroll">
-                <table class="table-designacion tabla-pedidos tabla-efic align-middle">
+                <table class="table-designacion tabla-pedidos tabla-efic align-middle" data-tabla="efic-costos">
                     <thead>
                         <tr><th>Pedido</th><th class="text-end">Min</th><th class="text-end">Mano de obra</th><th class="text-end">Máquina</th><th class="text-end">MO + máquina</th></tr>
                     </thead>
@@ -101,7 +101,7 @@
         <section class="efic-panel">
             <h3>Eficiencia por persona</h3>
             <div class="table-responsive">
-                <table class="table-designacion tabla-pedidos tabla-efic align-middle">
+                <table class="table-designacion tabla-pedidos tabla-efic align-middle" data-tabla="efic-personas">
                     <thead>
                         <tr><th>Persona</th><th class="text-end">Tareas medidas</th><th class="text-end">Min estándar</th><th class="text-end">Min real</th><th class="text-end">Eficiencia</th></tr>
                     </thead>
@@ -129,7 +129,7 @@
                     {% for v in vistas %}<a href="{{ v.url }}"{% if v.activo %} class="is-active" aria-current="true"{% endif %}>{{ v.nombre }}</a>{% endfor %}
                 </div>
             </div>
-            {% include "eficiencia/_tabla_minutos.html" with grupos=produccion total=produccion_total %}
+            {% include "eficiencia/_tabla_minutos.html" with grupos=produccion total=produccion_total nombre_tabla="efic-produccion" %}
             <p class="archivo-nota">
                 Tareas terminadas en el periodo (con ✓ o de pedidos archivados como "ya se terminó"), de más a menos piezas.
                 Libres y % contra turno × {{ dias_habiles }} día{{ dias_habiles|pluralize }} hábil{{ dias_habiles|pluralize:"es" }} = {{ turno_periodo }} min. No es eficiencia.

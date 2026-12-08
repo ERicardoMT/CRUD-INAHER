@@ -12,7 +12,7 @@
 
 {% if filas %}
 <div class="table-responsive">
-    <table class="table-designacion tabla-pedidos tabla-efic align-middle">
+    <table class="table-designacion tabla-pedidos tabla-efic align-middle" data-tabla="efic-operaciones">
         <thead>
             <tr>
                 <th>Operación madre › detallada</th>
@@ -29,14 +29,14 @@
             {% for f in filas %}
             <tr class="fila-pedido{% if f.estado == 'FUERA' %} fila-no-terminada{% endif %}">
                 <td data-label="Operación"><div><strong>{{ f.madre }}</strong><small class="archivo-sub">{{ f.nombre }}</small></div></td>
-                <td data-label="Estándar" class="text-end">
+                <td data-label="Estándar" class="text-end" data-orden="{{ f.estandar|default_if_none:'' }}">
                     {% if f.estandar %}{{ f.estandar|floatformat:2 }} <small class="archivo-sub">{{ f.unidad }}</small>
                     {% else %}<span class="text-danger small">sin estándar</span>{% endif %}
                 </td>
-                <td data-label="Real promedio" class="text-end"><strong>{{ f.real|floatformat:2 }}</strong> <small class="archivo-sub">{{ f.unidad }}</small></td>
+                <td data-label="Real promedio" class="text-end" data-orden="{{ f.real|default_if_none:'' }}"><strong>{{ f.real|floatformat:2 }}</strong> <small class="archivo-sub">{{ f.unidad }}</small></td>
                 <td data-label="Pzas / hora" class="text-end">{{ f.pzas_hora|default_if_none:"—" }}</td>
                 <td data-label="Veces medida" class="text-end">{{ f.medidas }}</td>
-                <td data-label="Diferencia" class="text-end">
+                <td data-label="Diferencia" class="text-end" data-orden="{{ f.diferencia|default_if_none:'' }}">
                     {% if f.diferencia is not None %}<strong class="{% if f.estado == 'FUERA' %}text-danger{% else %}text-success{% endif %}">{% if f.diferencia > 0 %}+{% endif %}{{ f.diferencia }} %</strong>
                     {% else %}<span class="text-muted">—</span>{% endif %}
                 </td>

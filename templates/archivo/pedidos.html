@@ -130,6 +130,7 @@
                                 </li>
                                 {% endif %}
                                 <li><a class="dropdown-item" href="{% url 'pedidos:imprimir_ficha' p.pk %}" target="_blank" rel="noopener"><i class="bi bi-printer"></i> Imprimir ficha</a></li>
+                                <li><a class="dropdown-item text-danger" href="{% url 'pedidos:eliminar' p.pk %}?next={{ request.get_full_path|urlencode }}"><i class="bi bi-trash"></i> Eliminar</a></li>
                             </ul>
                         </div>
                     </td>

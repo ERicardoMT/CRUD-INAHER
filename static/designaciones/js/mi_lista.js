@@ -7,7 +7,17 @@
     if (!app) return;
     const CFG = app.dataset;
     let abierta = null;      // id de la tarea abierta
-    let espera = null;       // temporizador para guardar piezas
+    // Piezas: cada toque cuenta. Lo que falta por guardar se recuerda por tarea y los envíos van
+    // en fila, así el último toque siempre gana aunque la lista se vuelva a pintar a la mitad.
+    const pendientes = {};   // id → piezas aún no guardadas
+    const relojes = {};      // id → temporizador (espera a que dejen de tocar)
+    let fila = Promise.resolve();
+
+    function enFila(tarea) {
+        const turno = fila.then(tarea);
+        fila = turno.catch(function () { /* el error ya se avisó; la fila sigue */ });
+        return turno;
+    }
 
     function url(plantilla, id) {
         return plantilla.replace(/\/0\/(?=[^/]*\/?$)/, `/${id}/`);
@@ -63,18 +73,63 @@
                 if (t) t.open = true;
             }
             medirEncabezado();
+            pintarPiezas();
             const otra = abierta && app.querySelector(`.ml-tarea[data-id="${abierta}"]`);
             if (otra) abrir(otra, true);
         });
     }
 
-    function guardarPiezas(articulo, valor) {
-        window.clearTimeout(espera);
-        espera = window.setTimeout(function () {
-            enviar(url(CFG.urlPiezas, articulo.dataset.id), { piezas: valor })
-                .catch(function (e) { aviso(e.message); });
-        }, 700);
+    // El número que se ve: lo que aún falta por guardar o, si no hay, lo que ya tiene el servidor
+    function piezasDe(articulo) {
+        const id = articulo.dataset.id;
+        return id in pendientes ? pendientes[id] : Number(articulo.dataset.hechas) || 0;
     }
+
+    function pintarPiezas() {
+        app.querySelectorAll(".ml-tarea").forEach(function (articulo) {
+            const campo = articulo.querySelector(".js-piezas");
+            if (!campo) return;
+            const valor = piezasDe(articulo);
+            campo.textContent = valor;
+            articulo.querySelector(".js-menos").disabled = valor <= 0;
+            articulo.querySelector(".js-mas").disabled = valor >= Number(articulo.dataset.cantidad);
+        });
+    }
+
+    function mandarPiezas(id) {
+        window.clearTimeout(relojes[id]);
+        delete relojes[id];
+        if (!(id in pendientes)) return;
+        const valor = pendientes[id];
+        enFila(function () { return enviar(url(CFG.urlPiezas, id), { piezas: valor }); })
+            .catch(function (e) { aviso(e.message); })
+            .then(function () {
+                if (pendientes[id] === valor) delete pendientes[id];   // ya guardado (o rechazado)
+                pintarPiezas();
+            });
+    }
+
+    function guardarPiezas(id, valor) {
+        pendientes[id] = valor;
+        window.clearTimeout(relojes[id]);
+        relojes[id] = window.setTimeout(function () { mandarPiezas(id); }, 700);
+    }
+
+    // Si se apaga la pantalla o se cierra la página antes de guardar, se manda en ese momento
+    function mandarYa() {
+        Object.keys(relojes).forEach(function (id) {
+            window.clearTimeout(relojes[id]);
+            delete relojes[id];
+            const datos = new URLSearchParams({ piezas: pendientes[id], ver: CFG.vista, csrfmiddlewaretoken: CFG.csrf });
+            if (navigator.sendBeacon && navigator.sendBeacon(url(CFG.urlPiezas, id), datos)) {
+                delete pendientes[id];
+                recargarAlVolver = true;   // al regresar se ve lo que quedó guardado
+            } else {
+                mandarPiezas(id);
+            }
+        });
+    }
+    let recargarAlVolver = false;
 
     // «Ir a»: brinca al grupo y lo resalta, para que se note aunque toda la lista quepa en pantalla
     function irAGrupo(chip) {
@@ -107,11 +162,13 @@
 
         const marcar = e.target.closest(".js-marcar");
         if (marcar) {
-            const fila = marcar.closest("[data-id]");
+            const id = marcar.closest("[data-id]").dataset.id;
             marcar.disabled = true;
-            window.clearTimeout(espera);
-            if (fila.dataset.id === abierta) abierta = null;
-            enviar(url(CFG.urlMarcar, fila.dataset.id), { hecho: marcar.dataset.hecho })
+            window.clearTimeout(relojes[id]);   // la ✓ pone todas las piezas: lo anotado ya no hace falta
+            delete relojes[id];
+            delete pendientes[id];
+            if (id === abierta) abierta = null;
+            enFila(function () { return enviar(url(CFG.urlMarcar, id), { hecho: marcar.dataset.hecho }); })
                 .then(function () {
                     if (marcar.dataset.hecho === "1") aviso("Tarea terminada. Puedes deshacerla en «Ya terminadas».");
                 })
@@ -122,11 +179,13 @@
         const paso = e.target.closest(".js-menos, .js-mas");
         if (paso) {
             const articulo = paso.closest(".ml-tarea");
-            const campo = articulo.querySelector(".js-piezas");
-            const maximo = Number(articulo.dataset.cantidad);
-            const valor = Math.min(Math.max((Number(campo.value) || 0) + (paso.classList.contains("js-mas") ? 1 : -1), 0), maximo);
-            campo.value = valor;
-            guardarPiezas(articulo, valor);
+            const actual = piezasDe(articulo);
+            const valor = Math.min(Math.max(actual + (paso.classList.contains("js-mas") ? 1 : -1), 0),
+                Number(articulo.dataset.cantidad));
+            if (valor !== actual) {
+                guardarPiezas(articulo.dataset.id, valor);
+                pintarPiezas();
+            }
             return;
         }
 
@@ -139,15 +198,13 @@
         }
     });
 
-    app.addEventListener("change", function (e) {
-        if (!e.target.matches(".js-piezas")) return;
-        const articulo = e.target.closest(".ml-tarea");
-        const maximo = Number(articulo.dataset.cantidad);
-        const valor = Math.min(Math.max(parseInt(e.target.value, 10) || 0, 0), maximo);
-        e.target.value = valor;
-        guardarPiezas(articulo, valor);
+    document.addEventListener("visibilitychange", function () {
+        if (document.hidden) mandarYa();
+        else if (recargarAlVolver) window.location.reload();
     });
-
+    window.addEventListener("pagehide", mandarYa);
+    window.addEventListener("pageshow", function (e) { if (e.persisted && recargarAlVolver) window.location.reload(); });
     window.addEventListener("resize", medirEncabezado);
     medirEncabezado();
+    pintarPiezas();
 })();

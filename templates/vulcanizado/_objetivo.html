@@ -6,6 +6,6 @@
     <input type="number" name="objetivo_{{ orden }}" min="0" inputmode="numeric" value="{{ objetivo|default_if_none:'' }}" aria-label="Objetivo de {{ m.modelo }}">
     {% else %}
     <strong>{{ objetivo }} <small>pz</small></strong>
-    <small>{{ tandadas }} tandada{{ tandadas|pluralize }}{% if catalogo %} (del catálogo){% endif %} × {{ m.piezas_tandada }} pz</small>
+    <small>{{ tandadas }} tandada{{ tandadas|pluralize }} × {{ m.piezas_tandada }} pz</small>
     {% endif %}
 </div>

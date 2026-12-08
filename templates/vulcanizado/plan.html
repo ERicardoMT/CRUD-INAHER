@@ -26,6 +26,25 @@
 {% endblock %}
 
 {% block cuerpo %}
+{% if bloquean %}
+<div class="px-cuerpo" style="padding-bottom:0">
+    <div class="px-aviso es-rojo">
+        <i class="bi bi-exclamation-triangle"></i>
+        Quien vulcaniza <strong>no verá los modelos de hoy</strong> hasta enviar el reporte
+        {% if bloquean|length == 1 %}del{% else %}de estos días:{% endif %}
+        {% for p in bloquean %}
+        <span class="d-flex flex-wrap align-items-center gap-2" style="margin-top:6px">
+            <a href="{% url 'vulcanizado:reporte' p.fecha|date:'Y-m-d' %}" class="fw-bold">{{ p.fecha|date:"D j M"|lower }}</a>
+            <form method="post" action="{% url 'vulcanizado:cancelar_dia' p.fecha|date:'Y-m-d' %}"
+                  onsubmit="return confirm('¿Cancelar el {{ p.fecha|date:"j/m" }}? Ya no se le pedirá ese reporte y podrá capturar hoy.');">
+                {% csrf_token %}
+                <button type="submit" class="px-btn es-borde es-chico">No se vulcanizó: cancelar ese día</button>
+            </form>
+        </span>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
 <form method="post" class="px-cuerpo px-plan" id="formPlan">
     {% csrf_token %}
     <input type="hidden" name="fecha" value="{{ fecha|date:'Y-m-d' }}">
@@ -36,18 +55,16 @@
     {% if a and b %}
     {% if calculo.tandadas is not None %}
     <section class="px-calculo">
-        <h2 class="px-card-titulo">Una prensa: el más lento arrastra al otro</h2>
-        <div>Ciclo del par: <b>{{ calculo.ciclo|floatformat:"-1" }} min</b> ({{ a.modelo }} {{ a.tiempo_entero }} + {{ b.modelo }} {{ b.tiempo_entero }})</div>
-        <div>{{ minutos }} min de prensa ÷ {{ calculo.ciclo|floatformat:"-1" }} = <b>{{ calculo.tandadas }} tandadas de cada uno</b></div>
-        <div class="px-ambar fw-bold">Manda: {{ calculo.manda.modelo }} (es el que más tarda)</div>
-        {% if calculo.catalogo_a or calculo.catalogo_b %}<div>El molde con «Tandadas» en su catálogo usa las suyas, no esta cuenta.</div>{% endif %}
+        <h2 class="px-card-titulo">Una prensa: manda el de menos tandadas</h2>
+        <div>Catálogo: {{ a.modelo }} {{ a.tandadas }} tandadas · {{ b.modelo }} {{ b.tandadas }} tandadas</div>
+        <div class="px-ambar fw-bold">{{ calculo.tandadas }} tandadas de cada uno {% if calculo.empate %}(los dos tienen las mismas){% else %}(manda {{ calculo.manda.modelo }}, el de menos tandadas){% endif %}</div>
     </section>
     {% endif %}
     <section class="px-objetivos">
-        {% include "vulcanizado/_objetivo.html" with m=a orden=1 clase="" objetivo=objetivos.1 a_mano=manual.1 tandadas=calculo.tandadas_a catalogo=calculo.catalogo_a %}
-        {% include "vulcanizado/_objetivo.html" with m=b orden=2 clase=" es-teal" objetivo=objetivos.2 a_mano=manual.2 tandadas=calculo.tandadas_b catalogo=calculo.catalogo_b %}
+        {% include "vulcanizado/_objetivo.html" with m=a orden=1 clase="" objetivo=objetivos.1 a_mano=manual.1 tandadas=calculo.tandadas %}
+        {% include "vulcanizado/_objetivo.html" with m=b orden=2 clase=" es-teal" objetivo=objetivos.2 a_mano=manual.2 tandadas=calculo.tandadas %}
     </section>
-    <p class="px-ayuda text-center">Las tandadas salen del catálogo de cada molde; si no las tiene, de la cuenta de la prensa. Si no hay tandadas ni tiempo de vulcanizado (o faltan las piezas por tandada), aquí escribes el pronóstico a mano.</p>
+    <p class="px-ayuda text-center">Si a un molde le faltan sus tandadas (o sus piezas por tandada) en el catálogo, aquí escribes el pronóstico a mano.</p>
     {% endif %}
 
     <button type="submit" name="accion" value="mandar" class="px-btn es-teal"{% if not a or not b %} disabled{% endif %}>

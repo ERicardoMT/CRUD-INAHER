@@ -129,19 +129,19 @@ class ReglasHistoricoTests(PruebaConSesion):
         mov = MovimientoPedido.objects.get()
         self.assertEqual((mov.accion, mov.pedido_numero, mov.usuario), ("ELIMINADO", "E1", "Denisse"))
 
-    def test_no_elimina_con_avance_y_ofrece_archivar(self):
+    def test_con_avance_avisa_y_ofrece_archivar(self):
         pedido = self.crear_pedido("E2")
         self.crear_tarea(pedido, hecho=True)
         url = reverse("pedidos:eliminar", args=[pedido.pk])
 
         respuesta = self.client.get(url)
         self.assertContains(respuesta, "Archivar en su lugar")
+        self.assertContains(respuesta, "Mandar a Borrados")
+        self.assertTrue(Pedido.objects.filter(pk=pedido.pk).exists())  # solo con confirmar
 
-        self.client.post(url, {"confirmar": "1"})
-        self.assertTrue(Pedido.objects.filter(pk=pedido.pk).exists())
-        self.assertFalse(MovimientoPedido.objects.exists())
+    def test_eliminar_seleccionados_van_todos_a_borrados(self):
+        from borrados.models import PedidoBorrado
 
-    def test_eliminar_seleccionados_solo_borra_los_permitidos(self):
         libre = self.crear_pedido("E3")
         con_avance = self.crear_pedido("E4")
         self.crear_tarea(con_avance, hecho=True)
@@ -149,8 +149,9 @@ class ReglasHistoricoTests(PruebaConSesion):
         self.client.post(reverse("pedidos:eliminar_seleccionados"), {
             "pedido_ids": [libre.pk, con_avance.pk], "confirmar": "1", "quien": "Denisse",
         })
-        self.assertFalse(Pedido.objects.filter(pk=libre.pk).exists())
-        self.assertTrue(Pedido.objects.filter(pk=con_avance.pk).exists())
+        self.assertFalse(Pedido.objects.filter(pk__in=[libre.pk, con_avance.pk]).exists())
+        self.assertFalse(ItemDesignacion.objects.exists())
+        self.assertEqual(sorted(PedidoBorrado.objects.values_list("numero", flat=True)), ["E3", "E4"])
 
     # ----- Opciones del listado -----
     def test_ordenar_por_fecha_de_captura(self):

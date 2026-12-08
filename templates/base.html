@@ -122,6 +122,13 @@
                     <span>Archivo</span>
                 </a>
 
+                {% if perms.borrados.administrar_borrados %}
+                <a href="{% url 'borrados:lista' %}" class="sidebar-link{% if request.resolver_match.app_name == 'borrados' %} is-active{% endif %}">
+                    <i class="bi bi-trash3"></i>
+                    <span>Borrados</span>
+                </a>
+                {% endif %}
+
             </nav>
 
             {% if perms.auth.change_user %}

@@ -101,6 +101,19 @@ class MiListaTests(TestCase):
         self.paso2.refresh_from_db()
         self.assertTrue(self.paso2.hecho)
 
+    def test_contador_solo_con_botones_y_el_administrador_lo_ve_sin_recargar(self):
+        r = self.lista()
+        self.assertContains(r, '<output class="ml-numero js-piezas"')
+        self.assertNotContains(r, 'class="ml-numero js-piezas" value=')  # ya no se escribe a mano
+
+        self.client.post(reverse("mi_lista_piezas", args=[self.paso2.pk]), {"piezas": "2"})
+        admin = User.objects.create_superuser("marcos", "m@inaher.mx", "Clave-segura-123")
+        self.client.force_login(admin)
+        datos = self.client.get(reverse("designaciones:actualizar"), HTTP_X_REQUESTED_WITH="XMLHttpRequest").json()
+        self.assertTrue(datos["ok"])
+        fila = datos["tabla"][datos["tabla"].index(f'data-id="{self.paso2.pk}"'):]
+        self.assertIn('value="2"', fila[:fila.index("</tr>")])
+
     def test_tarea_general_no_lleva_piezas(self):
         r = self.client.post(reverse("mi_lista_piezas", args=[self.general.pk]), {"piezas": "1"})
         self.assertEqual(r.status_code, 400)

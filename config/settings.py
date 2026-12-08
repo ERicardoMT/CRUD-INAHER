@@ -48,6 +48,7 @@ INSTALLED_APPS = [
     "eficiencia",
     "lista_trabajo",
     "vulcanizado",
+    "borrados",
 ]
 
 MIDDLEWARE = [

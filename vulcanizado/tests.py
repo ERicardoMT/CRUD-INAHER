@@ -38,10 +38,10 @@ class VulcanizadoTests(TestCase):
         self.marcos = User.objects.create_superuser("marcos", "m@x.mx", CLAVE)
         self.ernesto = User.objects.create_user("ernesto", password=CLAVE, first_name="Ernesto")
         self.ernesto.user_permissions.add(Permission.objects.get(codename="capturar_vulcanizado"))
-        self.m250 = Molde.objects.create(modelo="M-250", piezas_tandada=8, tiempo_min=20, gramaje_g=180,
+        self.m250 = Molde.objects.create(modelo="M-250", piezas_tandada=8, tandadas=12, tiempo_min=20, gramaje_g=180,
                                          notas="Se deben echar las 8")
-        self.mly80 = Molde.objects.create(modelo="MLY-80", piezas_tandada=5, tiempo_min=14)
-        self.sin_tiempo = Molde.objects.create(modelo="DN-65", piezas_tandada=5)
+        self.mly80 = Molde.objects.create(modelo="MLY-80", piezas_tandada=5, tandadas=14, tiempo_min=14)
+        self.sin_tandadas = Molde.objects.create(modelo="DN-65", piezas_tandada=5, tiempo_min=10)
 
     def mandar(self, fecha=None, a=None, b=None, **extra):
         self.client.force_login(self.marcos)
@@ -50,38 +50,33 @@ class VulcanizadoTests(TestCase):
         self.client.post(reverse("vulcanizado:plan"), datos)
         return PlanDia.objects.get(fecha=fecha or self.hoy)
 
-    def test_pronostico_el_mas_lento_arrastra(self):
-        r = pronostico(self.m250, self.mly80)
-        self.assertEqual((r["ciclo"], r["tandadas"], r["a"], r["b"], r["manda"]), (34, 12, 96, 60, self.m250))
-        self.assertIsNone(pronostico(self.m250, self.sin_tiempo)["tandadas"])
+    def test_manda_el_de_menos_tandadas(self):
+        """Ejemplo de la Corrección 33: ACD-9 (1 pz, 9 tandadas) con Barra (2 pz, 12) → 9 y 18 pz, no 9 y 24."""
+        acd9 = Molde(modelo="ACD-9", piezas_tandada=1, tandadas=9)
+        barra = Molde(modelo="Barra de Antivibratoria", piezas_tandada=2, tandadas=12)
+        for a, b in ((acd9, barra), (barra, acd9)):  # da igual cuál va de A
+            r = pronostico(a, b)
+            self.assertEqual((r["tandadas"], r["manda"], r["empate"]), (9, acd9, False))
+        self.assertEqual((pronostico(acd9, barra)["a"], pronostico(acd9, barra)["b"]), (9, 18))
+        barra.tandadas = 9
+        self.assertTrue(pronostico(acd9, barra)["empate"])
 
-    def test_las_tandadas_del_catalogo_mandan_sobre_la_cuenta_de_la_prensa(self):
-        self.m250.tandadas = 9
-        r = pronostico(self.m250, self.mly80)
-        self.assertEqual((r["tandadas_a"], r["a"], r["catalogo_a"]), (9, 72, True))     # 9 × 8 pz
-        self.assertEqual((r["tandadas_b"], r["b"], r["catalogo_b"]), (12, 60, False))   # 420 ÷ 34 = 12 × 5 pz
-        self.sin_tiempo.tandadas = 10  # sin tiempo de vulcanizado ya no va a mano
-        self.assertEqual(pronostico(self.m250, self.sin_tiempo)["b"], 50)
-
-    def test_mandar_guarda_las_tandadas_de_cada_molde(self):
-        self.m250.tandadas = 9
-        self.m250.save()
-        plan = self.mandar()
-        self.assertEqual([(l.tandadas_plan, l.objetivo) for l in plan.lineas_ordenadas()], [(9, 72), (12, 60)])
-        self.assertContains(self.client.get(reverse("vulcanizado:plan")), "9 tandadas (del catálogo) × 8 pz")
+    def test_sin_tandadas_en_un_molde_no_hay_cuenta(self):
+        r = pronostico(self.m250, self.sin_tandadas)
+        self.assertEqual((r["tandadas"], r["a"], r["b"]), (None, None, None))
 
     def test_plan_y_mandar(self):
         plan = self.mandar()
         self.assertTrue(plan.mandado)
-        self.assertEqual([l.objetivo for l in plan.lineas_ordenadas()], [96, 60])
+        self.assertEqual([(l.tandadas_plan, l.objetivo) for l in plan.lineas_ordenadas()], [(12, 96), (12, 60)])
         r = self.client.get(reverse("vulcanizado:plan"))
-        self.assertContains(r, "12 tandadas de cada uno")
-        self.assertContains(r, "Manda: M-250")
+        self.assertContains(r, "12 tandadas de cada uno (manda M-250, el de menos tandadas)")
+        self.assertContains(r, "12 tandadas × 5 pz")
 
-    def test_sin_tiempo_el_objetivo_va_a_mano(self):
-        plan = self.mandar(b=self.sin_tiempo)
+    def test_sin_tandadas_el_objetivo_va_a_mano(self):
+        plan = self.mandar(b=self.sin_tandadas)
         self.assertFalse(plan.mandado)  # falta el objetivo a mano
-        plan = self.mandar(b=self.sin_tiempo, objetivo_1="90", objetivo_2="50")
+        plan = self.mandar(b=self.sin_tandadas, objetivo_1="90", objetivo_2="50")
         self.assertTrue(plan.mandado)
         self.assertEqual([l.objetivo for l in plan.lineas_ordenadas()], [90, 50])
 
@@ -111,6 +106,27 @@ class VulcanizadoTests(TestCase):
         self.client.post(reverse("vulcanizado:captura"), {f"buenas_{a.pk}": 1, "accion": "guardar"})
         self.assertEqual(LineaPlan.objects.get(pk=a.pk).buenas, 94)
 
+    def test_si_le_cambian_los_moldes_su_pantalla_se_entera(self):
+        self.client.force_login(self.ernesto)
+        estado = reverse("vulcanizado:captura_estado")
+        self.assertEqual(self.client.get(estado).json()["firma"], "sin-plan")
+
+        plan = self.mandar()
+        self.client.force_login(self.ernesto)
+        r = self.client.get(reverse("vulcanizado:captura"))
+        firma = r.context["firma"]
+        self.assertEqual(self.client.get(estado).json()["firma"], firma)
+        a = plan.lineas_ordenadas()[0]
+
+        # El administrador cambia el molde A: la firma cambia y lo que tenía capturado no cae en el molde nuevo
+        self.mandar(a=self.sin_tandadas, objetivo_1="40")
+        self.client.force_login(self.ernesto)
+        self.assertNotEqual(self.client.get(estado).json()["firma"], firma)
+        r = self.client.post(reverse("vulcanizado:captura"), {"firma": firma, f"buenas_{a.pk}": 50}, follow=True)
+        self.assertContains(r, "Te cambiaron los modelos")
+        self.assertEqual(LineaPlan.objects.get(pk=a.pk).buenas, 0)
+        self.assertContains(r, "DN-65")
+
     def test_dia_sin_reporte_bloquea_el_siguiente(self):
         ayer = self.mandar(fecha=self.hoy - timedelta(days=1))
         self.mandar()
@@ -118,7 +134,26 @@ class VulcanizadoTests(TestCase):
         self.client.force_login(self.ernesto)
         r = self.client.get(reverse("vulcanizado:captura"))
         self.assertContains(r, "quedó sin reporte")
+        self.assertContains(r, "Hoy te esperan: <strong>M-250</strong> y <strong>MLY-80</strong>")
         self.assertEqual(r.context["plan"].pk, ayer.pk)
+        firma = r.context["firma"]
+
+        # El administrador ve por qué no le sale y puede cancelar ese día
+        self.client.force_login(self.marcos)
+        self.assertContains(self.client.get(reverse("vulcanizado:plan")), "no verá los modelos de hoy")
+        self.client.post(reverse("vulcanizado:cancelar_dia", args=[ayer.fecha.isoformat()]))
+        ayer.refresh_from_db()
+        self.assertFalse(ayer.sin_reporte)
+        self.assertIn("Se canceló", ayer.correcciones)
+        self.assertNotContains(self.client.get(reverse("vulcanizado:plan")), "no verá los modelos de hoy")
+
+        # Su pantalla cambia sola al de hoy
+        self.client.force_login(self.ernesto)
+        self.assertNotEqual(self.client.get(reverse("vulcanizado:captura_estado")).json()["firma"], firma)
+        self.assertEqual(self.client.get(reverse("vulcanizado:captura")).context["plan"].fecha, self.hoy)
+        # Quien vulcaniza no puede cancelar (lo regresa a su pantalla)
+        r = self.client.post(reverse("vulcanizado:cancelar_dia", args=[self.hoy.isoformat()]))
+        self.assertRedirects(r, reverse("vulcanizado:captura"))
 
     def test_corregir_queda_anotado(self):
         plan = self.mandar()

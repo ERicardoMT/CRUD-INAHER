@@ -1,9 +1,9 @@
 """
 Módulo Vulcanizado (Corrección 24 · 1-dic-2026).
 
-- Marcos (administrador) elige 2 modelos por día. Pronóstico: una sola prensa y los dos se alternan,
-  así que los dos reciben las mismas tandadas: 420 min ÷ (vulcanizado A + vulcanizado B), sin decimales.
-  Objetivo = tandadas × piezas por tandada. Si falta un tiempo, Marcos escribe el objetivo a mano.
+- Marcos (administrador) elige 2 modelos por día. Pronóstico (Corrección 33): una prensa trabaja los dos
+  en el mismo ciclo, así que los dos hacen las tandadas del que tiene menos en su catálogo.
+  Objetivo = tandadas × piezas por tandada. Si a un molde le falta el dato, Marcos escribe el objetivo a mano.
 - Ernesto (quien vulcaniza) ve solo los 2 modelos y su «Más info», nunca el objetivo.
   Captura tandadas, buenas, merma, 2 fotos por modelo y la observación del molde, y envía.
 - Día sin reporte: queda en rojo y no puede capturar el siguiente hasta enviarlo («Enviado tarde»).
@@ -17,7 +17,6 @@ from django.utils import timezone
 
 from pedidos.models import max_5mb
 
-MINUTOS_PRENSA = 420
 # Tope de dígitos al capturar un molde (en el gramaje, sin contar el decimal)
 DIGITOS = {"num_moldes": 4, "tandadas": 3, "piezas_tandada": 3, "gramaje_g": 5}
 
@@ -118,24 +117,20 @@ class Molde(models.Model):
         return self.get_observacion_display()
 
 
-def pronostico(molde_a, molde_b, minutos=MINUTOS_PRENSA):
+def pronostico(molde_a, molde_b):
     """
-    Tandadas de cada molde: las de su catálogo (campo «Tandadas»). Si el molde no las tiene, las de la
-    prensa: una prensa y los dos se alternan, ciclo del par = vulcanizado A + vulcanizado B, y
-    tandadas = minutos de prensa ÷ ciclo (sin decimales). Objetivo = tandadas × piezas por tandada.
-    Devuelve None en lo que no se puede calcular (Marcos lo escribe a mano).
+    Manda el molde con menos tandadas (Corrección 33): la prensa trabaja los dos moldes en el mismo ciclo
+    y el más lento retrasa al otro, así que los dos hacen en el día las tandadas del que tiene menos
+    en su catálogo. Objetivo de cada uno = esas tandadas × sus piezas por tandada.
+    Si a un molde le falta el dato de tandadas, no hay cuenta: los objetivos van a mano (None).
     """
-    calculo = {"ciclo": None, "tandadas": None, "manda": None}
-    if molde_a and molde_b and molde_a.tiempo_min is not None and molde_b.tiempo_min is not None:
-        ciclo = molde_a.tiempo_min + molde_b.tiempo_min
-        calculo.update(ciclo=ciclo, tandadas=int(minutos // ciclo) if ciclo else 0,
-                       manda=molde_a if molde_a.tiempo_min >= molde_b.tiempo_min else molde_b)
+    if not (molde_a and molde_b and molde_a.tandadas and molde_b.tandadas):
+        return {"tandadas": None, "manda": None, "empate": False, "a": None, "b": None}
+    manda = molde_a if molde_a.tandadas <= molde_b.tandadas else molde_b
+    tandadas = manda.tandadas
+    calculo = {"tandadas": tandadas, "manda": manda, "empate": molde_a.tandadas == molde_b.tandadas}
     for letra, molde in (("a", molde_a), ("b", molde_b)):
-        del_catalogo = bool(molde and molde.tandadas)
-        tandadas = molde.tandadas if del_catalogo else calculo["tandadas"]
-        calculo[f"tandadas_{letra}"] = tandadas
-        calculo[f"catalogo_{letra}"] = del_catalogo
-        calculo[letra] = tandadas * molde.piezas_tandada if tandadas is not None and molde.piezas_tandada else None
+        calculo[letra] = tandadas * molde.piezas_tandada if molde.piezas_tandada else None
     return calculo
 
 

@@ -9,6 +9,7 @@ from django.db.models.functions import Coalesce
 from designaciones.models import (
     Escalon, ItemDesignacion, Maquina, OperacionDetallada, Operario, TiempoFijo, clase_eficiencia,
 )
+from designaciones.reglas import Q_REAL
 from pedidos.models import Q_ITEM_VIGENTE, Pedido
 from tiempos.calculos import aprobar
 
@@ -71,10 +72,15 @@ def ids_con_tiempo_fijo(solo_por_pedido=False):
 
 # ---------------------------------------------------------------- tareas del día
 
+def tareas_reales():
+    """Lo que cuenta en Eficiencia: lo borrado de Designación y las copias que deja Nuevo día no."""
+    return ItemDesignacion.objects.filter(Q_REAL)
+
+
 def tareas_del_dia(dia, filtros=None):
     """Las tareas de Designación diaria de ese día, tal cual (incluye jornadas ya archivadas)."""
     tareas = (
-        ItemDesignacion.objects.filter(designacion__fecha=dia, cerrada_al_archivar=False)
+        tareas_reales().filter(designacion__fecha=dia, cerrada_al_archivar=False)
         .select_related("quien", "pedido", "operacion_madre", "operacion_detallada__tiempo_fijo", "maquina")
         .prefetch_related("operacion_detallada__escalones")
         .order_by("quien__orden", "quien__nombre", "paso", "orden", "pk")
@@ -111,7 +117,7 @@ def resumen_operaciones(desde, hasta, config, operacion_id=None):
     Estándar contra el promedio real de las tareas medidas en el periodo.
     Normal: min/pz. Por pedido (Empaquetar, Contar y revisar): promedio de Min est contra promedio de Min real.
     """
-    medidas = ItemDesignacion.objects.filter(min_real__isnull=False)
+    medidas = tareas_reales().filter(min_real__isnull=False)
     if desde:
         medidas = medidas.filter(designacion__fecha__gte=desde)
     if hasta:
@@ -175,7 +181,7 @@ def resumen_operaciones(desde, hasta, config, operacion_id=None):
 
 def tarjetas_periodo(filas, config, hoy):
     medidas = sum(f["medidas"] for f in filas)
-    semana = ItemDesignacion.objects.filter(
+    semana = tareas_reales().filter(
         min_real__isnull=False, designacion__fecha__gte=hoy - timedelta(days=hoy.weekday())
     ).count()
     listas = sum(1 for f in filas if f["medidas"] >= config.minimo_medidas)
@@ -301,7 +307,7 @@ def carga_semana(hoy, config, calendario):
 def eficiencia_por_persona(desde, hasta):
     """Un renglón por operador activo: tareas del periodo con minuto real y con estándar."""
     sumas = {
-        f["quien"]: f for f in ItemDesignacion.objects.filter(
+        f["quien"]: f for f in tareas_reales().filter(
             designacion__fecha__range=(desde, hasta), min_real__isnull=False, minutos__gt=0,
         ).values("quien").annotate(tareas=Count("pk"), estandar=Sum("minutos"), real=Sum("min_real"))
     }
@@ -371,7 +377,7 @@ def faltan_de_medir(hoy):
     sin_tiempo = (activas.filter(minutos_estandar=0, minutos_aprobado__isnull=True)
                   .select_related("madre"))
     hoy_por_operacion = dict(
-        ItemDesignacion.objects.filter(designacion__fecha=hoy, operacion_detallada__in=sin_tiempo)
+        tareas_reales().filter(designacion__fecha=hoy, operacion_detallada__in=sin_tiempo)
         .values_list("operacion_detallada").annotate(n=Count("pk"))
     )
     filas = [{"nombre": d.nombre, "madre": d.madre.nombre, "hoy": hoy_por_operacion.get(d.pk, 0)} for d in sin_tiempo]

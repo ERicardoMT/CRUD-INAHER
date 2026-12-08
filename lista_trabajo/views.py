@@ -2,14 +2,18 @@ from django.shortcuts import render
 from django.utils import timezone
 
 from archivo.excel import libro_excel
+from designaciones import reglas
 from eficiencia.views import leer_filtros, selects_filtros
 
 from . import calculos
 
 
 def _selects(elegidos):
-    """Los 4 filtros en el orden de la hoja: Op. madre · Op. detallada · Máquina · Persona."""
-    selects = selects_filtros(elegidos)  # el de Eficiencia trae Persona primero
+    """
+    Los 4 filtros en el orden de la hoja: Op. madre · Op. detallada · Máquina · Persona.
+    Solo con lo que hay hoy en Designación diaria.
+    """
+    selects = selects_filtros(elegidos, reglas.tareas_activas())  # el de Eficiencia trae Persona primero
     return selects[1:] + selects[:1]
 
 def _consulta(request):

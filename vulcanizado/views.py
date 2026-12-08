@@ -7,7 +7,7 @@ from django.contrib.auth.decorators import permission_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import Q
-from django.http import HttpResponse
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -19,7 +19,7 @@ from pedidos.fotos import comprimir_foto
 from pedidos.models import max_5mb
 
 from .excel import exportar_moldes, importar_fotos_zip, importar_moldes
-from .models import DIGITOS, MINUTOS_PRENSA, LineaPlan, Molde, Observacion, PlanDia, cabe, lunes_de, pronostico
+from .models import DIGITOS, LineaPlan, Molde, Observacion, PlanDia, cabe, lunes_de, pronostico
 
 ADMINISTRAR = "vulcanizado.administrar_vulcanizado"
 administra = permission_required(ADMINISTRAR, raise_exception=True)
@@ -98,13 +98,14 @@ def plan(request):
                     linea.molde = molde
                     linea.objetivo = objetivos[orden]
                     linea.objetivo_a_mano = calculo["a" if orden == 1 else "b"] is None and objetivos[orden] is not None
-                    linea.tandadas_plan = calculo["tandadas_a" if orden == 1 else "tandadas_b"]
+                    linea.tandadas_plan = calculo["tandadas"]
                     linea.save()
                 if accion == "mandar":
                     if not (a and b):
                         messages.error(request, "Faltan los 2 modelos.")
                     elif objetivos[1] is None or objetivos[2] is None:
-                        messages.error(request, "Escribe el objetivo a mano del modelo que no tiene tiempo de vulcanizado.")
+                        messages.error(request, "Escribe el objetivo a mano: a un molde le faltan sus tandadas "
+                                                "o sus piezas por tandada en el catálogo.")
                     else:
                         plan_dia.mandado_en = timezone.now()
                         plan_dia.mandado_por = nombre_de(request.user)
@@ -117,34 +118,80 @@ def plan(request):
         "dia_anterior": fecha - timedelta(days=1), "dia_siguiente": fecha + timedelta(days=1),
         "plan": plan_dia, "a": a, "b": b, "calculo": calculo, "objetivos": objetivos,
         "manual": {1: bool(a) and calculo["a"] is None, 2: bool(b) and calculo["b"] is None},
-        "minutos": MINUTOS_PRENSA,
         "moldes_json": _moldes_json(),
         "tab": "plan",
+        # Lo que hoy no le deja ver este plan a quien vulcaniza
+        "bloquean": list(_sin_reporte()) if fecha >= hoy else [],
     })
 
 
 # ---------------------------------------------------------------- 2 · Captura y fotos (quien vulcaniza)
 
+def _sin_reporte():
+    """Días pasados que se mandaron y no tienen reporte. El más viejo bloquea la captura de hoy."""
+    return PlanDia.objects.filter(mandado_en__isnull=False, enviado_en__isnull=True,
+                                  fecha__lt=timezone.localdate()).order_by("fecha")
+
+
+def _plan_de_hoy():
+    return PlanDia.objects.filter(fecha=timezone.localdate(), mandado_en__isnull=False).first()
+
+
 def _plan_por_capturar():
     """Primero el día que quedó sin reporte; si no hay, el de hoy."""
-    hoy = timezone.localdate()
-    pendiente = (PlanDia.objects.filter(mandado_en__isnull=False, enviado_en__isnull=True, fecha__lt=hoy)
-                 .order_by("fecha").first())
-    return pendiente or PlanDia.objects.filter(fecha=hoy, mandado_en__isnull=False).first()
+    return _sin_reporte().first() or _plan_de_hoy()
+
+
+@require_POST
+@administra
+def cancelar_dia(request, fecha):
+    """
+    Un día pasado que ya no va a tener reporte (no se vulcanizó, era de prueba…): deja de bloquear
+    a quien vulcaniza y ya no cuenta como «sin reporte». Queda anotado; se puede volver a mandar.
+    """
+    plan_dia = get_object_or_404(_sin_reporte(), fecha=_fecha(fecha, None))
+    plan_dia.mandado_en, plan_dia.mandado_por = None, ""
+    plan_dia.anotar(nombre_de(request.user), "Se canceló: quedó sin reporte y ya no se va a capturar.")
+    plan_dia.save(update_fields=["mandado_en", "mandado_por", "correcciones"])
+    messages.success(request, f"Se canceló el {plan_dia.fecha:%d/%m}: ya no bloquea la captura de hoy.")
+    return redirect("vulcanizado:plan")
+
+
+def _firma(plan_dia):
+    """Lo que ve quien vulcaniza. Si cambia (le mandan o le cambian los moldes), su pantalla se actualiza."""
+    if not plan_dia:
+        return "sin-plan"
+    lineas = ",".join(f"{l.pk}:{l.molde_id}" for l in plan_dia.lineas.order_by("orden"))
+    return f"{plan_dia.pk}|{plan_dia.mandado_en}|{bool(plan_dia.enviado_en)}|{lineas}"
+
+
+def _puede_capturar(user):
+    if not (user.has_perm(VULCANIZAR) or user.has_perm(ADMINISTRAR)):
+        raise PermissionDenied
+
+
+def captura_estado(request):
+    """La pantalla de captura lo pregunta cada rato para enterarse de moldes nuevos sin recargar."""
+    _puede_capturar(request.user)
+    return JsonResponse({"firma": _firma(_plan_por_capturar())})
 
 
 def captura(request):
     revisando = request.user.has_perm(ADMINISTRAR) and not request.user.has_perm(VULCANIZAR) or "revisar" in request.GET
-    if not (request.user.has_perm(VULCANIZAR) or request.user.has_perm(ADMINISTRAR)):
-        raise PermissionDenied
+    _puede_capturar(request.user)
     if revisando and request.GET.get("fecha"):
         plan_dia = PlanDia.objects.filter(fecha=_fecha(request.GET["fecha"], None)).first()
     else:
         plan_dia = _plan_por_capturar()
     lineas = plan_dia.lineas_ordenadas() if plan_dia else []
     quien = nombre_de(request.user)
+    firma = _firma(plan_dia)
 
     if request.method == "POST" and plan_dia and not revisando:
+        if request.POST.get("firma", firma) != firma:
+            # Lo capturado era para otros moldes: no se guarda en los nuevos
+            messages.warning(request, "Te cambiaron los modelos mientras capturabas. Revisa los nuevos y vuelve a capturar.")
+            return redirect("vulcanizado:captura")
         if plan_dia.enviado:
             messages.error(request, "Este reporte ya se envió: solo el administrador lo corrige.")
             return redirect("vulcanizado:captura")
@@ -192,11 +239,12 @@ def captura(request):
         return redirect("vulcanizado:captura")
 
     return render(request, "vulcanizado/captura.html", {
-        "plan": plan_dia, "lineas": lineas, "hoy": timezone.localdate(), "revisando": revisando,
+        "plan": plan_dia, "lineas": lineas, "hoy": timezone.localdate(), "revisando": revisando, "firma": firma,
         "faltan_fotos": sum(l.fotos_faltan for l in lineas),
         "observaciones": Observacion.choices, "pasos": PlanDia.Paso.choices,
         "pasos_marcados": plan_dia.paso_algo.split(",") if plan_dia else [],
         "atrasado": plan_dia is not None and plan_dia.fecha < timezone.localdate(),
+        "de_hoy": _plan_de_hoy() if plan_dia and plan_dia.fecha < timezone.localdate() else None,
     })
 
 
@@ -251,8 +299,7 @@ def bitacora(request):
         visibles = [p for p in planes if p.sin_reporte]
     elif filtro == "bajo":
         visibles = [p for p in planes if p.cumplio is not None and p.cumplio < BAJO]
-    sin_reporte = [p for p in PlanDia.objects.filter(mandado_en__isnull=False, enviado_en__isnull=True,
-                                                     fecha__lt=timezone.localdate())]
+    sin_reporte = list(_sin_reporte())
     return render(request, "vulcanizado/bitacora.html", {
         "lunes": lunes, "sabado": sabado, "planes": visibles, "filtro": filtro, "tab": "bitacora",
         "sin_reporte": sin_reporte, "bajo": BAJO,

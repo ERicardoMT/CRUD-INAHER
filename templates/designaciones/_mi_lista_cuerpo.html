@@ -86,7 +86,7 @@
                 <div class="ml-piezas">
                     <span>Piezas hechas</span>
                     <button type="button" class="ml-paso js-menos" aria-label="Una pieza menos">−</button>
-                    <input type="number" class="ml-numero js-piezas" value="{{ t.hechas }}" min="0" max="{{ t.cantidad }}" inputmode="numeric" pattern="[0-9]*" aria-label="Piezas hechas">
+                    <output class="ml-numero js-piezas" aria-live="polite" aria-label="Piezas hechas">{{ t.hechas }}</output>
                     <button type="button" class="ml-paso js-mas" aria-label="Una pieza más">+</button>
                     <span>de {{ t.cantidad }}</span>
                 </div>

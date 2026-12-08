@@ -77,7 +77,11 @@
         }
     }
 
+    const porGuardar = new Set();   // casillas cambiadas con las flechitas que aún no se mandan
+
     function guardarCampo(control) {
+        window.clearTimeout(control.espera);
+        porGuardar.delete(control);
         const fila = control.closest("tr[data-id]");
         if (!fila || control.dataset.original === undefined || control.value === control.dataset.original) return;
         const id = fila.dataset.id;
@@ -113,6 +117,16 @@
     document.addEventListener("change", function (e) {
         if (e.target.matches(".js-check")) { palomear(e.target); return; }
         if (e.target.matches("select.js-campo")) guardarCampo(e.target);
+        // Flechitas ▲▼ de Hechas y Cant: se guarda sola al dejar de picar (antes esperaba a salir
+        // de la casilla y la carga por persona no se llenaba)
+        if (e.target.matches("input[type=number].js-campo")) {
+            const control = e.target;
+            // Algunos navegadores no le dan el foco al picar la flecha: lo de antes es lo que mandó el servidor
+            if (control.dataset.original === undefined) control.dataset.original = control.defaultValue;
+            window.clearTimeout(control.espera);
+            porGuardar.add(control);
+            control.espera = window.setTimeout(function () { guardarCampo(control); }, 500);
+        }
     });
     document.addEventListener("focusout", function (e) {
         if (e.target.matches("input.js-campo")) guardarCampo(e.target);
@@ -253,6 +267,26 @@
             if (segundos <= 0) { window.clearInterval(reloj); aviso.remove(); }
         }, 1000);
     }
+
+    // ---------------------------------------------------------------- se actualiza sola
+    // Lo que palomean o anotan los trabajadores desde «Mi lista» aparece sin recargar (cada 15 s
+    // y al regresar a la pestaña). No interrumpe: espera si estás escribiendo, con tareas marcadas o con una ventana abierta.
+    function ocupado() {
+        const activo = document.activeElement;
+        return Boolean((activo && activo.matches(".js-campo")) || porGuardar.size
+            || document.querySelector(".modal.show, .dropdown-menu.show, .item-select-check:checked"));
+    }
+    function refrescar() {
+        if (!CFG.urlActualizar || document.hidden || ocupado()) return;
+        fetch(`${CFG.urlActualizar}?orden=${encodeURIComponent(CFG.orden || "urgencia")}`, {
+            headers: { "X-Requested-With": "XMLHttpRequest" },
+        })
+            .then(function (r) { return r.ok && !r.redirected ? r.json() : null; })
+            .then(function (datos) { if (datos && datos.ok && !ocupado()) aplicarFragmentos(datos); })
+            .catch(function () { /* sin red: lo intenta en la siguiente vuelta */ });
+    }
+    window.setInterval(refrescar, 15000);
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) refrescar(); });
 
     filtrar();
 })();

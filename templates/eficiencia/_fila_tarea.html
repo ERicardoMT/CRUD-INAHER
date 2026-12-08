@@ -20,5 +20,5 @@
         {% else %}<span class="text-muted">—</span>{% endif %}
     </td>
     <td data-label="Pzas / hora" class="text-end">{{ t.pzas_hora|default_if_none:"—" }}</td>
-    <td data-label="✓" class="text-center">{% if t.hecho %}<i class="bi bi-check-lg text-success" title="Palomeada en Designación"></i>{% endif %}</td>
+    <td data-label="✓" class="text-center" data-orden="{{ t.hecho|yesno:'1,0' }}">{% if t.hecho %}<i class="bi bi-check-lg text-success" title="Palomeada en Designación"></i>{% endif %}</td>
 </tr>

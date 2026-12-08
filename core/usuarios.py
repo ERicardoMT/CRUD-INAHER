@@ -21,6 +21,8 @@ from django.views.decorators.http import require_POST
 
 from designaciones.models import Operario
 
+from .acceso import ENVIAR, VULCANIZAR
+
 User = get_user_model()
 GESTIONAR = "auth.change_user"
 
@@ -31,7 +33,7 @@ ROLES = {
     TRABAJADOR: "Trabajador",
 }
 DESCRIPCION_ROL = {
-    ADMINISTRADOR: "Todo el sistema: Pedidos, Designación (rutas, ✓, Nuevo día), Catálogos, Eficiencia, Archivo, Vulcanizado y usuarios.",
+    ADMINISTRADOR: "Todo el sistema: Pedidos, Designación (rutas, ✓, Nuevo día), Catálogos, Eficiencia, Archivo, Borrados, Vulcanizado y usuarios.",
     CAPTURA: "Ve todo el sistema e imprime y exporta. No cambia datos de Designación.",
     TRABAJADOR: "Solo «Mi lista de hoy» en su celular: palomea sus tareas y anota piezas.",
 }
@@ -50,6 +52,7 @@ PERMISOS_ROL = {
         "vulcanizado.administrar_vulcanizado",
         "auth.add_user", "auth.change_user", "auth.view_user",
         "envios.puede_enviar",
+        "borrados.administrar_borrados",
     ],
     CAPTURA: [
         "designaciones.imprimir_designacion",
@@ -59,19 +62,33 @@ PERMISOS_ROL = {
 }
 NOMBRE_GRUPO = {ADMINISTRADOR: "Administrador", CAPTURA: "Captura", TRABAJADOR: "Trabajador"}
 
+# Botón «Módulos»: se dan aparte del rol. Al trabajador le salen en su celular junto a «Mi lista de hoy».
+# campo del formulario: (permiso, nombre, ícono, lo que permite)
+MODULOS = {
+    "puede_enviar": (ENVIAR, "Envíos", "bi-truck", "Registra envíos, fotos, guías y firmas."),
+    "vulcaniza": (VULCANIZAR, "Vulcanizado", "bi-fire", "Captura el reporte del día: tandadas, buenas, merma y fotos."),
+}
+
+
+def permiso_de(completo):
+    """«app.codename» → el Permission (o None si la app no lo tiene)."""
+    app, codename = completo.split(".")
+    return Permission.objects.filter(content_type__app_label=app, codename=codename).first()
+
+
+def poner_permiso(user, completo, si):
+    """Da o quita un permiso propio del usuario (aparte de los de su rol)."""
+    permiso = permiso_de(completo)
+    if permiso:
+        (user.user_permissions.add if si else user.user_permissions.remove)(permiso)
+
 
 def asegurar_grupos():
     """Crea (o pone al día) los grupos de cada rol con sus permisos."""
     grupos = {}
     for rol, permisos in PERMISOS_ROL.items():
         grupo, _ = Group.objects.get_or_create(name=NOMBRE_GRUPO[rol])
-        objetos = []
-        for completo in permisos:
-            app, codename = completo.split(".")
-            permiso = Permission.objects.filter(content_type__app_label=app, codename=codename).first()
-            if permiso:
-                objetos.append(permiso)
-        grupo.permissions.set(objetos)
+        grupo.permissions.set([p for p in map(permiso_de, permisos) if p])
         grupos[rol] = grupo
     return grupos
 
@@ -151,10 +168,6 @@ class UsuarioForm(forms.Form):
         label="Persona de Catálogos", queryset=Operario.objects.none(), required=False,
         help_text="Trabajador: si la dejas vacía, se crea sola con su nombre (o se liga a la que ya se llame así).",
     )
-    puede_enviar = forms.BooleanField(
-        required=False, label="Puede enviar",
-        help_text="Permite registrar envíos, fotos, guías y firmas. El rol Administrador siempre tiene acceso.",
-    )
     password1 = forms.CharField(label="Contraseña", strip=False, widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}))
     password2 = forms.CharField(label="Repite la contraseña", strip=False, widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}))
 
@@ -169,10 +182,18 @@ class UsuarioForm(forms.Form):
         if usuario:
             del self.fields["password1"]
             del self.fields["password2"]
-            self.fields["puede_enviar"].initial = usuario.has_perm("envios.puede_enviar")
+        for campo, (permiso, nombre, _, texto) in MODULOS.items():
+            self.fields[campo] = forms.BooleanField(
+                required=False, label=nombre, help_text=texto,
+                initial=bool(usuario) and usuario.has_perm(permiso),
+                widget=forms.CheckboxInput(attrs={"class": "form-check-input", "role": "switch", "data-modulo": campo}),
+            )
         _clases(self)
-        self.fields["puede_enviar"].widget.attrs["class"] = "form-check-input"
         self.fields["rol"].widget.attrs.pop("class", None)
+
+    def modulos(self):
+        """Para el botón «Módulos»: (campo, ícono)."""
+        return [(self[campo], icono) for campo, (_, _, icono, _) in MODULOS.items()]
 
     def clean_username(self):
         nombre = self.cleaned_data["username"].strip()
@@ -223,14 +244,10 @@ class UsuarioForm(forms.Form):
             user.set_password(datos["password1"])
         user.save()
         asignar_rol(user, datos["rol"])
-        permiso_envios = Permission.objects.filter(
-            content_type__app_label="envios", codename="puede_enviar",
-        ).first()
-        if permiso_envios:
-            if datos.get("puede_enviar") and datos["rol"] != ADMINISTRADOR:
-                user.user_permissions.add(permiso_envios)
-            else:
-                user.user_permissions.remove(permiso_envios)
+        # Módulos aparte del rol: solo se guarda lo que el rol no da ya
+        del_rol = PERMISOS_ROL[datos["rol"]]
+        for campo, (permiso, *_) in MODULOS.items():
+            poner_permiso(user, permiso, datos.get(campo) and permiso not in del_rol)
 
         # Persona de Catálogos: el trabajador siempre tiene una (se crea sola si no se eligió)
         persona = datos.get("persona")
@@ -274,6 +291,14 @@ class ContrasenaForm(forms.Form):
 solo_administra = permission_required(GESTIONAR, raise_exception=True)
 
 
+def _formulario(request, form, titulo, usuario=None):
+    """Alta y edición usan la misma pantalla."""
+    return render(request, "core/usuarios/form.html", {
+        "form": form, "titulo": titulo, "usuario": usuario,
+        "roles": DESCRIPCION_ROL,
+    })
+
+
 @solo_administra
 def lista(request):
     asegurar_grupos()
@@ -312,9 +337,7 @@ def nuevo(request):
         user = form.guardar()
         messages.success(request, f"Usuario «{user.username}» dado de alta como {ROLES[form.cleaned_data['rol']]}.")
         return redirect("core:usuarios")
-    return render(request, "core/usuarios/form.html", {
-        "form": form, "titulo": "Alta de usuario", "roles": DESCRIPCION_ROL,
-    })
+    return _formulario(request, form, "Alta de usuario")
 
 
 @solo_administra
@@ -330,9 +353,7 @@ def editar(request, pk):
         form.guardar()
         messages.success(request, f"Usuario «{user.username}» actualizado.")
         return redirect("core:usuarios")
-    return render(request, "core/usuarios/form.html", {
-        "form": form, "titulo": f"Editar · {user.username}", "usuario": user, "roles": DESCRIPCION_ROL,
-    })
+    return _formulario(request, form, f"Editar · {user.username}", user)
 
 
 @solo_administra

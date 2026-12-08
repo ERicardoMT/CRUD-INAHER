@@ -30,6 +30,9 @@ ESTADOS = {
 }
 
 Q_ACTIVA = Q(designacion__cerrada=False, fecha_cierre__isnull=True, cerrada_al_archivar=False)
+# La de la jornada abierta o lo ya archivado (✓ o avance). Sin las copias sin terminar que deja Nuevo día
+# en las jornadas cerradas: esa tarea siguió en la jornada nueva y, si allá se borra, ya no cuenta.
+Q_REAL = Q_ACTIVA | Q(fecha_cierre__isnull=False)
 
 
 def sin_acentos(texto):

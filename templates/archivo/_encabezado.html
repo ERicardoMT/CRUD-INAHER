@@ -37,6 +37,11 @@
                 <li><button type="button" class="dropdown-item" onclick="enviarSeleccion('{% url 'pedidos:desarchivar' %}')"><i class="bi bi-box-arrow-up"></i> Desarchivar (regresa a Activos)</button></li>
                 {% endif %}
                 <li><button type="button" class="dropdown-item" onclick="enviarSeleccion('{% url 'pedidos:imprimir_fichas' %}', true)"><i class="bi bi-printer"></i> Imprimir fichas</button></li>
+                <li>
+                    <button type="button" class="dropdown-item text-danger" onclick="enviarSeleccion('{% url 'pedidos:eliminar_seleccionados' %}')">
+                        <i class="bi bi-trash"></i> Eliminar pedido <small class="d-block text-muted">pasa a Borrados</small>
+                    </button>
+                </li>
                 {% endif %}
             </ul>
         </div>
