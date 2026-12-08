@@ -225,6 +225,12 @@ textarea.px-input { min-height: 64px; font-weight: 400; }
 }
 .px-pie-int { max-width: 728px; margin: 0 auto; }
 .px-pie small { display: block; margin-top: 5px; color: var(--px-suave); font-size: 12px; text-align: center; }
+/* Lo que falta para cerrar el envío: una etiqueta por cosa (se apaga sola al capturarla) */
+.px-falta {
+    display: inline-block; margin: 2px 2px 0; padding: 1px 8px; border-radius: 999px;
+    background: var(--px-rojo-f); color: var(--px-rojo); font-weight: 700;
+}
+.px-falta[hidden] { display: none; }
 
 /* ---------- pasos (barra de avance) ---------- */
 .px-pasos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 10px 12px 0; }

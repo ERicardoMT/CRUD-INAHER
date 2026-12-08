@@ -27,6 +27,16 @@ class BuscarTodosTests(TestCase):
         self.assertEqual(self.numeros(ver="completo", q="7002"), {"7002"})
         self.assertEqual(self.numeros(q="7002"), set())  # la búsqueda normal sigue sin archivados
 
+    def test_todos_con_archivados_va_por_paginas(self):
+        """B5 (08-dic): con miles de archivados tardaba 10 s; ahora de 50 en 50."""
+        Pedido.objects.bulk_create(Pedido(numero=f"8{n:03d}", archivado=True) for n in range(53))
+        r = self.client.get(self.url, {"ver": "completo"})
+        self.assertEqual((len(r.context["pedidos"]), len(r.context["filas"])), (55, 50))
+        self.assertContains(r, "de <strong>55</strong> pedidos")
+        r = self.client.get(self.url, {"ver": "completo", "page": 2})
+        self.assertEqual(len(r.context["filas"]), 5)
+        self.assertIsNone(self.client.get(self.url).context["pagina"])  # Activos sigue completo
+
     def test_envios_tiene_buscador_y_todos_arriba(self):
         r = self.client.get(reverse("envios:hoy"))
         self.assertContains(r, "Todos los envíos")

@@ -86,19 +86,22 @@ class Envio(models.Model):
     def cerrado(self):
         return self.cerrado_en is not None
 
-    def datos_faltan(self):
-        """Lo que falta capturar (sin contar fotos) para poder cerrar."""
+    def faltantes(self):
+        """Lo que falta capturar (sin contar fotos) para poder cerrar: (campo del formulario, texto)."""
         faltan = []
         if self.tipo == self.Tipo.FORANEO:
             if not self.paqueteria:
-                faltan.append("la paquetería")
+                faltan.append(("paqueteria", "la paquetería"))
             elif self.paqueteria == self.Paqueteria.OTRA and not self.paqueteria_otra:
-                faltan.append("el nombre de la paquetería")
+                faltan.append(("paqueteria_otra", "el nombre de la paquetería"))
             if not self.guia:
-                faltan.append("el número de guía")
+                faltan.append(("guia", "el número de guía"))
         elif not self.recoge:
-            faltan.append("el nombre de quien recoge")
+            faltan.append(("recoge", "el nombre de quien recoge"))
         return faltan
+
+    def datos_faltan(self):
+        return [texto for _, texto in self.faltantes()]
 
     def traer_guia_del_pedido(self):
         """La guía es una sola: si ya se capturó en «Enviado» de la ficha del pedido, aparece aquí."""

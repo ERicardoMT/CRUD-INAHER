@@ -27,6 +27,7 @@ from eficiencia.calculos import COLUMNAS_COSTO, VER_COSTOS, costos_de, poner_cos
 from .forms import EntregaForm, PartidaFormSet, PedidoForm, mensaje_numero_ocupado, AdjuntoForm, DetenerForm
 from .models import Cliente, Entrega, EntregaPartida, MovimientoPedido, Pedido, porcentaje, texto_seguro, AdjuntoPedido
 from django.contrib.auth.decorators import permission_required
+from core.paginas import con_parametros, paginar
 from core.roles import ADMIN_RUTAS, puede
 
 
@@ -68,6 +69,7 @@ RANGO_ESTADO = {"ATRASADO": 0, "SALE HOY": 1, "URGENTE": 2, "EN TIEMPO": 3, "SIN
 RANGO_ESTATUS = {valor: i for i, valor in enumerate(Pedido.Estado.values)}
 
 FILTROS = {**{t["clave"]: t["titulo"] for t in TARJETAS}, **MOSTRAR}
+PAGINADOS = {"completo", "historico"}  # incluyen archivados: se muestran por páginas
 
 
 def _fecha_orden(fecha):
@@ -96,8 +98,6 @@ def listado_pedidos(request):
         .select_related("cliente")
         .prefetch_related("partidas", "entregas")
     )
-    for p in pedidos:
-        p.avance_por_partida = p.avance_partidas() if len(p.partidas.all()) > 1 else []
 
     if orden == "fecha_captura":
         pedidos.sort(key=lambda p: (p.fecha_captura, p.pk), reverse=True)
@@ -142,14 +142,26 @@ class PedidoListView(ListView):
         context = super().get_context_data(**kwargs)
         pedidos = self.pedidos
         filtro = self.filtro
+
+        # Las vistas con archivados pueden ser miles: de 50 en 50, como el Archivo (B5, 08-dic)
+        filas, pagina, paginas = pedidos, None, None
+        if filtro in PAGINADOS:
+            pagina, paginas = paginar(self.request, pedidos)
+            filas = pagina.object_list
+        for p in filas:  # solo los renglones que se pintan
+            p.avance_por_partida = p.avance_partidas() if len(p.partidas.all()) > 1 else []
         if self.request.user.has_perm(VER_COSTOS):
-            poner_costos(pedidos)
+            poner_costos(filas)
 
         min_total = sum(p.min_total for p in pedidos)
         min_restante = sum(p.min_restante for p in pedidos)
 
         context.update({
             "pedidos": pedidos,
+            "filas": filas,
+            "pagina": pagina,
+            "paginas": paginas,
+            "consulta_pagina": con_parametros(self.request),
             "filtro": filtro,
             "filtro_nombre": FILTROS[filtro],
             "es_historico": filtro == "historico",

@@ -50,7 +50,8 @@ def _operacion(request):
 
 
 def _pedido(request, pk):
-    return get_object_or_404(Pedido.objects.carga_planta(), pk=pk)
+    """Cualquier pedido sin archivar: también entregado o terminado si aún tiene tareas en Designación (B1)."""
+    return get_object_or_404(Pedido.objects.vigentes(), pk=pk)
 
 
 @requiere(ADMIN_RUTAS)

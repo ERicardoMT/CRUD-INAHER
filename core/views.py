@@ -13,7 +13,7 @@ from pedidos.models import Pedido
 from designaciones.models import Operario, Maquina, OperacionMadre, OperacionDetallada
 from pedidos.views import quien_hace
 from tiempos.calculos import guardar_tiempo_fijo, resumen_operaciones
-from .forms import ConfiguracionForm, OperarioForm, MaquinaForm, OperacionMadreForm, OperacionDetalladaForm
+from .forms import ConfiguracionForm, MaquinaForm, OperacionMadreForm, OperacionDetalladaForm
 from .models import Configuracion, DiaInhabil
 from django.db.models import ProtectedError
 
@@ -113,7 +113,6 @@ def catalogos_config(request):
             "total_detalladas": detalladas.count(),
             "confiables": sum(1 for fila in fuentes.values() if fila["validas"] >= 3),
         },
-        "form_operario": OperarioForm(),
         "form_maquina": MaquinaForm(),
         "form_detallada": OperacionDetalladaForm(),
         "form_config": ConfiguracionForm(instance=Configuracion.actual()),

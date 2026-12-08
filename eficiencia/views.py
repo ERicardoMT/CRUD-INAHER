@@ -14,6 +14,7 @@ from archivo.excel import libro_excel
 from archivo.views import _texto_rango, botones_rango, con_parametros, leer_rango
 from core.models import Configuracion
 from designaciones.models import ItemDesignacion, Maquina, OperacionDetallada, OperacionMadre, Operario
+from designaciones.reglas import dia_de_trabajo
 from pedidos.views import quien_hace
 
 from . import calculos, hojas
@@ -31,10 +32,11 @@ def puede(request, permiso):
 
 
 def leer_dia(request):
+    """Sin ?dia= abre en la jornada abierta de Designación, la que se está trabajando (S8, 07-dic)."""
     try:
-        return parse_date(request.GET.get("dia", "")) or timezone.localdate()
+        return parse_date(request.GET.get("dia", "")) or dia_de_trabajo()
     except ValueError:
-        return timezone.localdate()
+        return dia_de_trabajo()
 
 
 def leer_periodo(request, hoy):

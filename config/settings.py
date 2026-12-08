@@ -161,6 +161,21 @@ LOGIN_INTENTOS_POR_USUARIO = 5
 LOGIN_INTENTOS_POR_IP = 20
 LOGIN_BLOQUEO_MINUTOS = 15
 
+# Sin DEBUG los errores ya no salen en pantalla: quedan en la consola y en errores.log
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {"simple": {"format": "{asctime} {levelname} {name}: {message}", "style": "{"}},
+    "handlers": {
+        "consola": {"class": "logging.StreamHandler", "formatter": "simple"},
+        "archivo": {
+            "class": "logging.handlers.RotatingFileHandler", "filename": BASE_DIR / "errores.log",
+            "maxBytes": 1_000_000, "backupCount": 2, "encoding": "utf-8", "delay": True, "formatter": "simple",
+        },
+    },
+    "loggers": {"django.request": {"handlers": ["consola", "archivo"], "level": "ERROR", "propagate": False}},
+}
+
 if not DEBUG:  # en el servidor, con HTTPS
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True

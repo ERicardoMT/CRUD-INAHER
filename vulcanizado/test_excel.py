@@ -159,6 +159,14 @@ class CatalogoExcelTests(TestCase):
         r = importar_moldes(archivo(salida.getvalue()))
         self.assertEqual((r["sin_cambio"], r["nuevos"], r["fotos"]), (1, 0, 0))
 
+    def test_exportar_pega_miniaturas_no_la_foto_completa(self):
+        """B3 (08-dic): con 149 moldes el Excel pesaba 26 MB porque llevaba las fotos completas."""
+        grande = BytesIO()
+        Image.new("RGB", (1600, 1200), "teal").save(grande, "JPEG")
+        importar_moldes(archivo(excel([["Modelo", "Foto del molde"], ["M-250"]], [("B2", grande.getvalue())])))
+        _, hoja = self.exportar()
+        self.assertLessEqual(max(Image.open(BytesIO(hoja._images[0]._data())).size), 240)
+
     def test_fotos_en_zip_por_numero_de_molde(self):
         """Opción b: ZIP con las fotos nombradas por el # del molde; reemplazan la que había."""
         Molde.objects.create(numero=7, modelo="M-338")

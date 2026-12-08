@@ -123,13 +123,16 @@
 
     {% if not envio.cerrado %}
     <div class="px-pie"><div class="px-pie-int">
-        <button type="submit" name="accion" value="enviar" class="px-btn{% if puede_cerrar %} es-teal{% endif %}"{% if not puede_cerrar %} aria-disabled="true"{% endif %}>
+        <button type="submit" name="accion" value="enviar" class="px-btn{% if puede_cerrar %} es-teal{% endif %}"{% if not puede_cerrar %} aria-disabled="true"{% endif %} data-cerrar-envio>
             {% if envio.tipo == "LOCAL" %}Marcar como entregado{% else %}Marcar como enviado{% endif %}
         </button>
-        <small>
-            {% if faltan_fotos %}Falta{{ faltan_fotos|pluralize:"n" }} {{ faltan_fotos }} foto{{ faltan_fotos|pluralize }}{% if faltan_datos %} y {{ faltan_datos|join:", " }}{% endif %} para poder {% if envio.tipo == "LOCAL" %}entregarlo{% else %}enviarlo{% endif %}.
-            {% elif faltan_datos %}Falta {{ faltan_datos|join:", " }}.
-            {% else %}Todo listo.{% endif %}
+        {# Cada cosa que falta es una etiqueta; al escribir el dato se apaga sola (S4, 07-dic) #}
+        <small class="px-faltan" data-faltan>
+            <span data-faltan-lista{% if puede_cerrar %} hidden{% endif %}>Falta para poder {% if envio.tipo == "LOCAL" %}entregarlo{% else %}enviarlo{% endif %}:
+                {% if faltan_fotos %}<span class="px-falta">{{ faltan_fotos }} foto{{ faltan_fotos|pluralize }}</span>{% endif %}
+                {% for campo, texto in faltan_datos %}<span class="px-falta" data-falta="{{ campo }}">{{ texto }}</span>{% endfor %}
+            </span>
+            <span data-faltan-listo{% if not puede_cerrar %} hidden{% endif %}>Todo listo.</span>
             <button type="submit" class="px-link d-inline" style="width:auto">Guardar sin {% if envio.tipo == "LOCAL" %}entregar{% else %}enviar{% endif %}</button>
         </small>
         <button type="submit" form="cambiarTipo" class="px-link">Cambiar a {% if envio.tipo == "LOCAL" %}foráneo{% else %}local{% endif %}</button>

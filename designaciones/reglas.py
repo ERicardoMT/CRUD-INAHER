@@ -12,7 +12,7 @@ from django.utils import timezone
 from core.models import Configuracion
 from eficiencia.calendario import Calendario
 
-from .models import DesignacionDia, ItemDesignacion, Maquina, Operario
+from .models import MADRE_EMPAQUETAR, DesignacionDia, ItemDesignacion, Maquina, Operario
 
 # Ordenar (regla 8): solo cambia la vista
 ORDENES = {
@@ -39,12 +39,33 @@ def sin_acentos(texto):
 
 # ---------------------------------------------------------------- jornada y tareas
 
+def jornada_abierta():
+    """La jornada abierta más reciente, o None (no crea nada: para consultar)."""
+    return DesignacionDia.objects.filter(cerrada=False).order_by("-fecha").first()
+
+
+def dia_de_trabajo():
+    """Fecha de la jornada abierta (después de «Nuevo día» ya es la de mañana); si no hay, hoy."""
+    jornada = jornada_abierta()
+    return jornada.fecha if jornada else timezone.localdate()
+
+
 def jornada_activa():
     """La jornada abierta más reciente. Si no hay ninguna, la de hoy."""
-    jornada = DesignacionDia.objects.filter(cerrada=False).order_by("-fecha").first()
-    if jornada:
-        return jornada
-    return DesignacionDia.objects.get_or_create(fecha=timezone.localdate())[0]
+    return jornada_abierta() or DesignacionDia.objects.get_or_create(fecha=timezone.localdate())[0]
+
+
+def empaquetar_al_final(pedido):
+    """
+    «Empaquetar» de todo el pedido va siempre después del último paso (S11, 07-dic): al agregar,
+    quitar o cambiar pasos se renumera. Si ya tiene ✓ se deja como quedó.
+    """
+    tareas = list(ItemDesignacion.objects.filter(Q_ACTIVA, pedido=pedido).select_related("operacion_madre"))
+    empaques = [t for t in tareas if not t.partida_id and t.operacion_madre.nombre == MADRE_EMPAQUETAR]
+    ultimo = max((t.paso for t in tareas if t not in empaques), default=0)
+    pendientes = [t.pk for t in empaques if not t.hecho and t.paso != ultimo + 1]
+    if pendientes:
+        ItemDesignacion.objects.filter(pk__in=pendientes).update(paso=ultimo + 1)
 
 
 def tareas_activas():
@@ -212,11 +233,16 @@ def turno_minutos():
 
 
 def tarjetas(tareas):
-    """De todo el día: el buscador, el orden y ocultar palomeadas no las cambian."""
+    """
+    De todo el día: el buscador, el orden y ocultar palomeadas no las cambian.
+    Min hechos cuenta todo lo palomeado, tenga o no persona (decisión de Marcos, 07-dic); para que el
+    avance no pase de 100 %, las tareas sin persona que ya tienen ✓ o avance también suman a lo asignado.
+    """
     asignadas = [t for t in tareas if t.quien_id]
     sin_asignar = [t for t in tareas if not t.quien_id]
     asignados = sum(t.minutos for t in asignadas)
-    hechos = sum(t.min_hechos_hoy for t in asignadas)
+    hechos = sum(t.min_hechos_hoy for t in tareas)
+    base = asignados + sum(t.minutos for t in sin_asignar if t.min_hechos_hoy)
     return {
         "tareas": len(tareas),
         "con_check": sum(1 for t in tareas if t.hecho),
@@ -226,7 +252,7 @@ def tarjetas(tareas):
         "sin_asignar_tareas": len(sin_asignar),
         "sin_asignar_min": sum(t.minutos for t in sin_asignar),
         "min_hechos": hechos,
-        "avance": round(hechos * 100 / asignados) if asignados else 0,
+        "avance": min(round(hechos * 100 / base), 100) if base else 0,
     }
 
 

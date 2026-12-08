@@ -36,6 +36,30 @@
     document.addEventListener("change", revisarCondicionales);
     revisarCondicionales();
 
+    // Ficha de envío: lo que falta se apaga al escribir el dato; sin pendientes, el botón se enciende (S4, 07-dic)
+    const faltan = document.querySelector("[data-faltan]");
+    if (faltan) {
+        const form = faltan.closest("form");
+        const boton = form.querySelector("[data-cerrar-envio]");
+        const conDato = function (nombre) {
+            const campo = form.elements[nombre];
+            return Boolean(campo && String(campo.value || "").trim());  // en radios, value es el marcado
+        };
+        const revisarFaltan = function () {
+            faltan.querySelectorAll("[data-falta]").forEach(function (etiqueta) {
+                etiqueta.hidden = conDato(etiqueta.dataset.falta);
+            });
+            const listo = !faltan.querySelector(".px-falta:not([hidden])");
+            faltan.querySelector("[data-faltan-lista]").hidden = listo;
+            faltan.querySelector("[data-faltan-listo]").hidden = !listo;
+            boton.classList.toggle("es-teal", listo);
+            if (listo) boton.removeAttribute("aria-disabled");
+            else boton.setAttribute("aria-disabled", "true");
+        };
+        form.addEventListener("input", revisarFaltan);
+        form.addEventListener("change", revisarFaltan);
+    }
+
     // Hoja inferior «¿Foráneo o local?»
     const velo = document.getElementById("hojaTipo");
     if (velo) {
@@ -104,7 +128,15 @@
         }
         texto.addEventListener("input", function () { oculto.value = ""; pintar(false); });
         texto.addEventListener("focus", function () { pintar(false); });
-        if (abrirBtn) abrirBtn.addEventListener("click", function () { texto.focus(); pintar(true); });
+        if (abrirBtn) {
+            // No le quita el foco al texto; el segundo clic cierra la lista (B6, 08-dic)
+            abrirBtn.addEventListener("mousedown", function (e) { e.preventDefault(); });
+            abrirBtn.addEventListener("click", function () {
+                if (!lista.hidden) { lista.hidden = true; return; }
+                texto.focus();
+                pintar(true);
+            });
+        }
         lista.addEventListener("mousedown", function (e) { e.preventDefault(); });
         lista.addEventListener("click", function (e) {
             const b = e.target.closest("button[data-id]");

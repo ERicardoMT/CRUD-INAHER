@@ -13,6 +13,9 @@ db.sqlite3
 .env
 .env.*
 
+# Registro de errores del servidor (sin DEBUG)
+errores.log*
+
 # Archivos generados
 staticfiles/
 media/

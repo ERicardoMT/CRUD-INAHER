@@ -105,7 +105,7 @@
                     <td data-label="Día"><a href="?fecha={{ j.fecha|date:'Y-m-d' }}" class="fw-bold text-primary">{{ j.fecha|date:"D d/m/Y"|capfirst }}</a></td>
                     <td data-label="Jornada">
                         {% if not j.cerrada %}<span class="archivo-chip is-ok">abierta</span>
-                        {% elif j.fecha > hoy %}<span class="archivo-chip is-neutral">adelantada</span>
+                        {% elif j.fecha > hoy %}<span class="archivo-chip is-neutral" title="Quedó de cuando «Nuevo día» adelantaba varios días. Sus copias se borran solas al llegar ese día.">adelantada</span>
                         {% else %}<span class="text-muted small">cerrada</span>{% endif %}
                     </td>
                     <td data-label="Tareas" class="text-end"><strong>{{ j.n_tareas }}</strong></td>

@@ -1,6 +1,5 @@
 from datetime import date, timedelta
 
-from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Count, DateField, F, Q, Sum
 from django.db.models.functions import Coalesce, TruncDate
@@ -11,6 +10,7 @@ from django.utils.dateparse import parse_date
 from django.views.decorators.http import require_http_methods, require_POST
 
 from designaciones.models import DesignacionDia, ItemDesignacion, Maquina, OperacionMadre, Operario
+from designaciones.reglas import jornada_abierta
 from eficiencia.calculos import COLUMNAS_COSTO, VER_COSTOS, costos_de, poner_costos
 from pedidos.catalogo import modelos_catalogo
 from pedidos.models import Cliente, MovimientoPedido, Pago, PartidaPedido, Pedido, normalizar
@@ -20,7 +20,7 @@ from .excel import respuesta_excel
 from .forms import FacturaForm, PagoForm
 from django.contrib.auth.decorators import permission_required
 
-POR_PAGINA = 50
+from core.paginas import con_parametros, paginar as _pagina
 
 SEGUIMIENTO = {
     "sin_facturar": "Sin facturar",
@@ -44,17 +44,6 @@ AGRUPAR = {
 
 
 # ---------------------------------------------------------------- utilidades
-
-def con_parametros(request, quitar=(), **poner):
-    """Liga a esta misma página cambiando parámetros: búsqueda, filtros y página viajan en la dirección."""
-    consulta = request.GET.copy()
-    for clave in ("page", *quitar, *poner):
-        consulta.pop(clave, None)
-    for clave, valor in poner.items():
-        if valor:
-            consulta[clave] = valor
-    return f"?{consulta.urlencode()}"
-
 
 def _fecha(texto):
     try:
@@ -98,12 +87,6 @@ def botones_rango(request, hoy, activo, rangos=rangos_archivo):
          "url": con_parametros(request, quitar=("desde", "hasta", "tarjeta", "q"), rango=clave)}
         for clave, (nombre, _, _) in rangos(hoy).items()
     ]
-
-def _pagina(request, consulta):
-    paginador = Paginator(consulta, POR_PAGINA)
-    pagina = paginador.get_page(request.GET.get("page"))
-    return pagina, paginador.get_elided_page_range(pagina.number, on_each_side=1, on_ends=1)
-
 
 # ---------------------------------------------------------------- pedidos archivados
 
@@ -478,14 +461,18 @@ def rangos_designacion(hoy):
 
 
 def _conteos(campo=""):
-    """Tareas, ✓, avance, sin terminar y Min de una jornada: sobre sus tareas (campo="") o por jornada ("items__")."""
+    """
+    Tareas, ✓, avance, sin terminar y Min de una jornada: sobre sus tareas (campo="") o por jornada ("items__").
+    No cuentan las que se cerraron al archivar su pedido sin terminar (como en Eficiencia).
+    """
+    vale = Q(**{f"{campo}cerrada_al_archivar": False})
     avance = Q(**{f"{campo}cierre": ItemDesignacion.Cierre.AVANCE})
     return {
-        "n_tareas": Count(f"{campo}id"),
-        "n_check": Count(f"{campo}id", filter=Q(**{f"{campo}hecho": True}) & ~avance),
-        "n_avance": Count(f"{campo}id", filter=avance),
-        "n_pendientes": Count(f"{campo}id", filter=Q(**{f"{campo}hecho": False})),
-        "n_minutos": Coalesce(Sum(f"{campo}minutos"), 0),
+        "n_tareas": Count(f"{campo}id", filter=vale),
+        "n_check": Count(f"{campo}id", filter=vale & Q(**{f"{campo}hecho": True}) & ~avance),
+        "n_avance": Count(f"{campo}id", filter=vale & avance),
+        "n_pendientes": Count(f"{campo}id", filter=vale & Q(**{f"{campo}hecho": False})),
+        "n_minutos": Coalesce(Sum(f"{campo}minutos", filter=vale), 0),
     }
 
 
@@ -497,7 +484,7 @@ def designacion_diaria(request):
     hoy = timezone.localdate()
     fecha = _fecha(request.GET.get("fecha"))
     q = request.GET.get("q", "").strip()[:60]
-    abierta = DesignacionDia.objects.filter(cerrada=False).order_by("-fecha").first()
+    abierta = jornada_abierta()
     contexto = {"q": q, "fecha": fecha, "abierta": abierta, "hoy": hoy, "consulta": con_parametros(request)}
 
     if not fecha:
@@ -517,7 +504,8 @@ def designacion_diaria(request):
         })
 
     jornada = DesignacionDia.objects.filter(fecha=fecha).first()
-    tareas = ItemDesignacion.objects.filter(designacion=jornada) if jornada else ItemDesignacion.objects.none()
+    tareas = (ItemDesignacion.objects.filter(designacion=jornada, cerrada_al_archivar=False)
+              if jornada else ItemDesignacion.objects.none())
     if q:
         tareas = tareas.filter(_buscar_tareas(q))
     tareas = tareas.select_related(

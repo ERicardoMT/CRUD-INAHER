@@ -2,7 +2,8 @@
 Catálogo de moldes ↔ Excel «Moldes de Neopreno» (Control 02-dic, 24b).
 
 - Exportar: el catálogo completo con las mismas columnas que lee Importar. Con el catálogo vacío
-  sale solo el renglón de encabezados: esa es la plantilla. Las fotos van pegadas en su celda.
+  sale solo el renglón de encabezados: esa es la plantilla. Las fotos van pegadas en su celda, en miniatura
+  (la foto completa se ve en la ficha del molde).
 - Importar: busca los encabezados en las primeras 15 filas y reconoce las columnas por su nombre
   (sin acentos ni mayúsculas). Cada molde se reconoce por su «#»; sin «#», por el modelo. Los que
   ya existen no se dan de alta otra vez: solo se corrige lo que cambió. Los renglones nuevos se
@@ -60,6 +61,7 @@ EXPORTAR = [
     ("foto_pieza", "Foto de la pieza final", 16),
 ]
 ALTO_FOTO = 72  # px de las fotos pegadas en el Excel
+MINIATURA = 240  # px del lado mayor: el Excel lleva miniaturas, no la foto completa (B3: pesaba 26 MB)
 REL_ID = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id"
 
 
@@ -140,8 +142,8 @@ def _pegar_foto(hoja, foto, celda):
         return False
     try:
         with foto.open("rb") as archivo:
-            imagen = ImagenExcel(BytesIO(archivo.read()))
-    except (OSError, ValueError):  # la foto ya no está en el disco
+            imagen = ImagenExcel(BytesIO(comprimir_foto(archivo, lado_mayor=MINIATURA, calidad=70).read()))
+    except (OSError, ValueError):  # la foto ya no está en el disco o no es imagen
         return False
     imagen.width, imagen.height = round(imagen.width * ALTO_FOTO / imagen.height), ALTO_FOTO
     hoja.add_image(imagen, celda)

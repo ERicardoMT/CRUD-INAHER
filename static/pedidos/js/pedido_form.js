@@ -109,6 +109,7 @@
             valor && !clientes.has(valor.toLowerCase())
                 ? `+ Se agregará “${valor}” como cliente nuevo al guardar.`
                 : "";
+        ayudaCliente.title = ayudaCliente.textContent;  // el renglón es fijo: completo al pasar el mouse
     }
 
     cliente.addEventListener("input", avisarClienteNuevo);

@@ -142,7 +142,7 @@
                 </tr>
             </thead>
             <tbody>
-                {% for pedido in pedidos %}
+                {% for pedido in filas %}
                 <tr class="fila-tarjeta{% if pedido.detenido %} fila-detenida{% endif %}">
                     <td class="col-check">
                         <label class="pedido-casilla-area" title="Seleccionar pedido {{ pedido.numero }}">
@@ -246,6 +246,7 @@
             </tbody>
         </table>
     </div>
+    {% if pagina %}{% include "archivo/_paginacion.html" with consulta=consulta_pagina nombre="pedidos" %}{% endif %}
 
     {# Avance total de los pedidos filtrados #}
     <div class="resumen-min avance-total">

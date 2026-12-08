@@ -6,27 +6,10 @@ from django.core.exceptions import ValidationError
 
 from . import seguridad
 
-from designaciones.models import Operario, Maquina, OperacionMadre, OperacionDetallada
+from designaciones.models import Maquina, OperacionMadre, OperacionDetallada
 from .models import Configuracion
 
-class OperarioForm(forms.ModelForm):
-    class Meta:
-        model = Operario
-        fields = ["nombre", "usuario", "orden", "activo"]
-        widgets = {
-            "nombre": forms.TextInput(attrs={"class": "form-control", "placeholder": "Nombre del operario"}),
-            "usuario": forms.Select(attrs={"class": "form-select"}),
-            "orden": forms.NumberInput(attrs={"class": "form-control", "min": 0}),
-            "activo": forms.CheckboxInput(attrs={"class": "form-check-input"}),
-        }
-
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.fields["usuario"].required = False
-        self.fields["usuario"].empty_label = "— sin usuario —"
-        self.fields["usuario"].label_from_instance = lambda u: u.get_full_name() or u.get_username()
-
+# Las personas (Operario) ya no tienen formulario aquí: se dan de alta en Configuración › Usuarios (S5, 07-dic)
 
 class MaquinaForm(forms.ModelForm):
     class Meta:

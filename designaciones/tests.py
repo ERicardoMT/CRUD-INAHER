@@ -196,6 +196,13 @@ class TarjetasYOrdenTests(BaseDesignacion):
         self.assertEqual((t["min_asignados"], t["min_hechos"], t["sin_asignar_tareas"]), (44, 20, 1))
         self.assertEqual(t["avance"], 45)
 
+        # S1 (07-dic): lo palomeado sin persona también cuenta en Min hechos y en el avance
+        sin_persona = self.tarea(self.cortar, 4, self.p5135, self.p5135.partidas.first(), paso=2)
+        sin_persona.poner_check(True)
+        t = reglas.tarjetas(reglas.preparar(reglas.tareas_activas()))
+        self.assertEqual((t["min_asignados"], t["min_hechos"]), (44, 20 + sin_persona.minutos))
+        self.assertEqual(t["avance"], round((20 + sin_persona.minutos) * 100 / (44 + sin_persona.minutos)))
+
         carga = {f["operario"].nombre: f for f in reglas.carga_por_persona(tareas, 510)}
         self.assertEqual((carga["Noe"]["asignados"], carga["Noe"]["hechos"], carga["Noe"]["libres"]), (41, 17, 469))
         self.assertEqual(carga["Angel"]["libres"], 510)  # sale aunque no tenga tareas

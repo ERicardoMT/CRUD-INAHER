@@ -6,13 +6,13 @@ from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import permission_required
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.core.paginator import Paginator
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from core.acceso import ENVIAR, es_de_piso
+from core.paginas import paginar
 from core.roles import ADMIN_RUTAS, nombre_de, puede
 from pedidos.models import Pedido, max_5mb, normalizar
 
@@ -196,7 +196,7 @@ def ficha(request, pk):
             return redirect("envios:ficha", pk=envio.pk)
 
     faltan_fotos = len(envio.fotos_faltan)
-    faltan_datos = envio.datos_faltan()
+    faltan_datos = envio.faltantes()
     paso = servicios.paso_de(envio, empaque)
     orden = [p for p, _ in servicios.PASOS]
     return render(request, "envios/ficha.html", {
@@ -278,7 +278,7 @@ def historial(request):
             Q(pedido__numero__icontains=q) | Q(pedido__cliente__nombre__icontains=q)
             | Q(guia__icontains=clave.upper()) | Q(pedido__busqueda__icontains=clave)
         )
-    pagina = Paginator(entregas, 50).get_page(request.GET.get("page"))
+    pagina, _ = paginar(request, entregas)
     filas = [servicios.fila_historial(e) for e in pagina]
 
     hoy = timezone.localdate()

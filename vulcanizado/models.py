@@ -185,6 +185,8 @@ class PlanDia(models.Model):
             return "tarde" if self.tarde else "enviado"
         if self.sin_reporte:
             return "sin_reporte"
+        if self.mandado and self.fecha > timezone.localdate():
+            return "programado"  # se mandó por adelantado: todavía no es ese día
         return "pendiente" if self.mandado else "borrador"
 
     def lineas_ordenadas(self):

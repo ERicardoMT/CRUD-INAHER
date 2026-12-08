@@ -636,15 +636,11 @@ class Pedido(models.Model):
 
     def desarchivar(self):
         """Regresa a Activos. Las tareas cerradas "al archivar" vuelven pendientes a la jornada abierta."""
-        from designaciones.models import DesignacionDia  # import local: designaciones importa pedidos
+        from designaciones.reglas import jornada_activa  # import local: designaciones importa pedidos
 
         tareas = self.items_designacion.filter(cerrada_al_archivar=True)
         if tareas.exists():
-            jornada = (
-                DesignacionDia.objects.filter(cerrada=False).order_by("-fecha").first()
-                or DesignacionDia.objects.get_or_create(fecha=timezone.localdate())[0]
-            )
-            tareas.update(designacion=jornada, hecho=False, cerrada_al_archivar=False, fecha_cierre=None)
+            tareas.update(designacion=jornada_activa(), hecho=False, cerrada_al_archivar=False, fecha_cierre=None)
         self.archivado = False
         self.archivado_en = None
         self.archivado_sin_terminar = False

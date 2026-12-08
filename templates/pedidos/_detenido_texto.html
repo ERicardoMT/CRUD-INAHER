@@ -1,0 +1,1 @@
+DETENIDO · {{ pedido.detenido_por|default:"Requiere atención" }}{% if pedido.detenido_fecha_esperada %} · llega {{ pedido.detenido_fecha_esperada|date:"j M"|lower }}{% endif %}

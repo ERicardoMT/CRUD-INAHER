@@ -62,6 +62,25 @@ class RutasCargadasTests(TestCase):
         self.assertEqual(self.pasos(), [1, 2])
         self.assertFalse(ItemDesignacion.objects.filter(pk=self.items[1].pk).exists())
 
+    def test_abre_en_pedido_entregado_con_tareas(self):
+        """B1 (08-dic): «Editar ruta» daba 404 en un pedido ENTREGADO que aún tiene tareas en Designación."""
+        Pedido.objects.filter(pk=self.pedido.pk).update(estado=Pedido.Estado.ENTREGADO)
+        self.assertContains(self.client.get(self.url), "INX-3")
+
+    def test_empaquetar_queda_al_final_al_quitar_y_agregar(self):
+        """S11 (07-dic): Empaquetar de todo el pedido siempre va después del último paso."""
+        madre = OperacionMadre.objects.create(nombre="Empaquetar")
+        chico = OperacionDetallada.objects.create(madre=madre, nombre="Empaquetar pedido chico")
+        empaque = ItemDesignacion.objects.create(designacion=self.dia, pedido=self.pedido, paso=4, cantidad=2,
+                                                 operacion_madre=madre, operacion_detallada=chico)
+        self.client.post(self.url, {"accion": "quitar", "tarea_id": self.items[1].pk})
+        empaque.refresh_from_db()
+        self.assertEqual(empaque.paso, 3)
+        self.client.post(self.url, {"accion": "agregar", "partida_id": self.partida.pk,
+                                    "posicion": 9, "operacion_id": self.op_nueva.pk})
+        empaque.refresh_from_db()
+        self.assertEqual(empaque.paso, 4)
+
     def test_protege_completados_y_avance(self):
         self.items[1].poner_check(True, "Marcos")
         antes = list(ItemDesignacion.objects.filter(pedido=self.pedido).values_list("pk", "paso", "hecho", "operacion_detallada_id"))

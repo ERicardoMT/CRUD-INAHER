@@ -631,7 +631,8 @@ p {
     font-size: 38px;
 }
 
-.empty-state h3 {
+.empty-state h3,
+.error-tarjeta h1 {
     color: var(--inaher-navy);
     font-size: 17px;
     font-weight: 800;
@@ -1009,7 +1010,7 @@ textarea.form-control {
 .designacion-side-col {
     width: 320px;
     flex: 0 0 320px;
-    align-self: stretch; 
+    align-self: stretch;
 }
 
 .sticky-top-card {
@@ -1146,7 +1147,7 @@ textarea.form-control {
 @media (max-width: 992px) {
     .designacion-grid {
         flex-direction: column-reverse;
-        
+
     }
     .sticky-top-card {
         position: static;
@@ -1479,6 +1480,17 @@ textarea.form-control {
 
 .field-help:empty {
     display: none;
+}
+
+/* Número y cliente: el aviso en vivo («✓ disponible», «cliente nuevo») tiene su lugar apartado,
+   así los campos y el botón Guardar no brincan mientras se captura (S3, 07-dic) */
+.form-grid .field-numero .field-help,
+.form-grid .field-cliente_nombre .field-help {
+    display: block;
+    min-height: 1.5em;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
 }
 
 .has-errors .form-control,
@@ -2436,6 +2448,23 @@ textarea.form-control {
 
 .pedido-seguimiento-item.is-done > i {
     color: var(--success-text);
+}
+
+/* ENVIADO con entregas parciales: ámbar hasta completar la cantidad */
+.pedido-seguimiento-item.is-parcial {
+    border-style: solid;
+    border-color: #FDE68A;
+    background: #FEF3C7;
+}
+
+.pedido-seguimiento-item.is-parcial > i,
+.pedido-envio-parcial {
+    color: #92400E;
+}
+
+.pedido-envio-parcial {
+    font-size: 9px;
+    font-weight: 800;
 }
 
 .pedido-envio {
@@ -4054,11 +4083,23 @@ table.esta-ordenada .pedido-al-ordenar { display: inline-block; margin-bottom: 4
     font-weight: 700;
 }
 
+/* Pedido detenido en la franja de Designación: el motivo puede ser largo */
+.franja-detenido {
+    max-width: 340px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
 @media (max-width: 760px) {
     .franja-datos {
         flex-wrap: wrap;
         width: 100%;
         margin-left: 0;
+    }
+
+    .franja-detenido {
+        max-width: 100%;
+        white-space: normal;
     }
 }
 /* ===== Configuración › Usuarios ===== */
@@ -4284,3 +4325,14 @@ table[data-tabla="pedidos"] .col-check { width: 52px; }
     .tabla-celular td[colspan] { justify-content: center; border-top: 0 !important; text-align: center !important; }
     .table-responsive:has(> .tabla-celular) { overflow: visible; }
 }
+
+/* Páginas de error (403, 404, 500): tarjeta blanca sobre el fondo de la entrada */
+.login-pagina.error-pagina { justify-content: center; }
+.error-tarjeta {
+    width: min(440px, calc(100vw - 32px));
+    padding: 32px 24px;
+    border-radius: 18px;
+    background: #FFFFFF;
+    box-shadow: 0 24px 60px rgba(8, 22, 45, 0.35);
+}
+.error-logo { display: block; width: min(160px, 60%); height: auto; margin: 0 auto 22px; }

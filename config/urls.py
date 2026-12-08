@@ -1,10 +1,16 @@
 from designaciones import mi_lista
-from django.urls import path, include
+from django.urls import path, include, re_path
 from django.conf import settings
-from django.conf.urls.static import static
+from django.views.static import serve
 
 # El panel de Django (/admin/) está cerrado: todo se administra desde el sistema
 # (Configuración › Usuarios y Catálogos).
+
+
+def foto_subida(request, path):
+    """Fotos subidas (envíos, vulcanizado): también sin DEBUG, y solo con sesión iniciada."""
+    return serve(request, path, document_root=settings.MEDIA_ROOT)
+
 
 urlpatterns = [
     path("", include("core.urls")),
@@ -20,6 +26,5 @@ urlpatterns = [
     path("eficiencia/", include("eficiencia.urls")),
     path("por-operacion/", include("lista_trabajo.urls")),
     path("vulcanizado/", include("vulcanizado.urls")),
+    re_path(rf"^{settings.MEDIA_URL.lstrip('/')}(?P<path>.*)$", foto_subida),
 ]
-if settings.DEBUG:
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

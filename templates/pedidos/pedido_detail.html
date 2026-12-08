@@ -311,9 +311,11 @@
                 </div>
 
                 <div class="pedido-seguimiento-grid">
-                    <div class="pedido-seguimiento-item{% if pedido.entregas.all %} is-done{% endif %}">
-                        <i class="bi {% if pedido.entregas.all %}bi-check-lg{% else %}bi-circle{% endif %}"></i>
+                    {% with parcial=pedido.entrega_parcial %}
+                    <div class="pedido-seguimiento-item{% if parcial %} is-parcial{% elif pedido.entregas.all %} is-done{% endif %}">
+                        <i class="bi {% if parcial %}bi-circle-half{% elif pedido.entregas.all %}bi-check-lg{% else %}bi-circle{% endif %}"></i>
                         <strong>ENVIADO</strong>
+                        {% if parcial %}<span class="pedido-envio-parcial">parcial · {{ pedido.cantidad_entregada }} de {{ pedido.cantidad }}</span>{% endif %}
                         <a class="stretched-link" href="{% url 'pedidos:registrar_entrega' pedido.pk %}?next={{ request.get_full_path|urlencode }}"
                            aria-label="Registrar entrega del pedido {{ pedido.numero }}"></a>
                         {% for e in pedido.entregas.all %}
@@ -330,6 +332,7 @@
                         <small>Sin envío</small>
                         {% endfor %}
                     </div>
+                    {% endwith %}
 
                     <div class="pedido-seguimiento-item{% if pedido.factura_estado != 'PENDIENTE' %} is-done{% endif %}">
                         <i class="bi {% if pedido.factura_estado != 'PENDIENTE' %}bi-check-lg{% else %}bi-circle{% endif %}"></i>

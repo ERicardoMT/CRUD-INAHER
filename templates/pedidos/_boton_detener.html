@@ -1,5 +1,5 @@
 <button type="button" class="{% if pedido.detenido %}detenido-tag{% else %}btn-detener{% endif %}"
         data-ventana="{% url 'pedidos:detener' pedido.pk %}"
         title="{% if pedido.detenido %}{% if pedido.detenido_manual %}Puesto a mano{% else %}Automático: tarea bloqueada por material{% endif %} · clic para corregir o quitar{% else %}Marcar como detenido{% endif %}">
-    ⛔ {% if pedido.detenido %}DETENIDO · {{ pedido.detenido_por|default:"Requiere atención" }}{% if pedido.detenido_fecha_esperada %} · llega {{ pedido.detenido_fecha_esperada|date:"j M"|lower }}{% endif %}{% else %}Detener{% endif %}
+    ⛔ {% if pedido.detenido %}{% include "pedidos/_detenido_texto.html" %}{% else %}Detener{% endif %}
 </button>

@@ -40,6 +40,7 @@
             {% if p.estado == "enviado" %}<span class="px-badge es-verde">Enviado {{ p.enviado_en|time:"H:i" }}</span>
             {% elif p.estado == "tarde" %}<span class="px-badge es-ambar">Enviado tarde · {{ p.enviado_en|date:"D"|lower }} {{ p.enviado_en|time:"G:i" }}</span>
             {% elif p.estado == "sin_reporte" %}<span class="px-badge es-rojo">Sin reporte</span>
+            {% elif p.estado == "programado" %}<span class="px-badge">Programado · mandado por adelantado</span>
             {% elif p.estado == "pendiente" %}<span class="px-badge">Esperando reporte</span>
             {% else %}<span class="px-badge">Sin mandar</span>{% endif %}
         </div>

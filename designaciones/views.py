@@ -32,8 +32,9 @@ DESHACER_SEGUNDOS = 10
 
 
 def sincronizar_pedidos(*pedidos):
-    """Tras cambiar tareas: estatus por ✓/avance y bandera DETENIDO por tareas bloqueadas."""
+    """Tras cambiar tareas: Empaquetar al final, estatus por ✓/avance y bandera DETENIDO por tareas bloqueadas."""
     for pedido in {p for p in pedidos if p}:
+        reglas.empaquetar_al_final(pedido)
         pedido.refresh_from_db()
         pedido.sincronizar_estatus()
         pedido.sincronizar_detenido()

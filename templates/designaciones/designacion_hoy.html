@@ -9,7 +9,8 @@
         <div class="eyebrow">CONTROL DIARIO DE PLANTA</div>
         <h1>INAHER · Designación de HOY</h1>
         <p class="text-muted mb-0">
-            {{ hoy|date:"l j \d\e F \d\e Y"|capfirst }} · todas las tareas activas (lo que no se ha archivado).
+            {# La jornada abierta manda: después de «Nuevo día» ya es la de mañana (S8, 07-dic) #}
+            {{ designacion.fecha|date:"l j \d\e F \d\e Y"|capfirst }}{% if designacion.fecha != hoy %} <span class="status-badge status-proceso">jornada abierta · hoy es {{ hoy|date:"D j"|lower }}</span>{% endif %} · todas las tareas activas (lo que no se ha archivado).
         </p>
     </div>
 
@@ -62,7 +63,7 @@
                 <li>
                     <a class="dropdown-item d-flex align-items-center gap-2" href="{% url 'archivo:designacion' %}{% if dia_anterior %}?fecha={{ dia_anterior|date:'Y-m-d' }}{% endif %}">
                         <i class="bi bi-calendar3"></i>
-                        <span>Cambiar día…<small class="d-block text-muted">ver días anteriores (solo consulta)</small></span>
+                        <span>Ver días anteriores<small class="d-block text-muted">solo consulta, en Archivo</small></span>
                     </a>
                 </li>
             </ul>
@@ -406,9 +407,10 @@
                     <strong>{{ resumen_dia.con_min_real|length }}</strong>
                     <div>tareas con Min real<small>El Min real capturado en Eficiencia se guarda con lo archivado.</small></div>
                 </div>
-                <p class="small text-muted mb-0 mt-2">También se vacían los 2 moldes del día.
+                <p class="small text-muted mb-0 mt-2">
                     {% if siguiente_fecha == designacion.fecha %}Ya estás en la jornada de mañana: se archiva lo terminado y las tareas se quedan en el mismo día (no se pasan a otros días).
-                    {% else %}Las tareas pasan al {{ siguiente_fecha|date:"l d/m/Y" }}.{% endif %}</p>
+                    {% else %}Las tareas pasan al {{ siguiente_fecha|date:"l d/m/Y" }}.{% endif %}
+                    El plan de Vulcanizado no cambia: cada día tiene el suyo en su módulo.</p>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn-outline-inaher" data-bs-dismiss="modal">Cancelar</button>

@@ -59,7 +59,7 @@ class DesignacionDiariaTests(TestCase):
     def test_designacion_tiene_cambiar_dia_y_archivo_el_buscador_abajo(self):
         ayer = DesignacionDia.objects.create(fecha=self.hoy - timedelta(days=1), cerrada=True)
         r = self.client.get(reverse("designaciones:hoy"))
-        self.assertContains(r, "Cambiar día…")
+        self.assertContains(r, "Ver días anteriores")  # S15 (07-dic): antes «Cambiar día…»
         self.assertContains(r, f"{self.url}?fecha={ayer.fecha.isoformat()}")
 
         r = self.client.get(reverse("archivo:pedidos")).content.decode()

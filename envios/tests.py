@@ -92,7 +92,7 @@ class EnviosTests(TestCase):
         self.client.post(url, {"accion": "guardar", "paqueteria": "PAQUETEXPRESS", "guia": "PX77410093",
                                "foto_PRODUCTO": foto()})
         r = self.client.get(url)
-        self.assertContains(r, "Falta 1 foto")
+        self.assertContains(r, '<span class="px-falta">1 foto</span>')
         self.client.post(url, {"accion": "enviar", "paqueteria": "PAQUETEXPRESS", "guia": "PX77410093",
                                "cajas": 1, "kg": "6.5", "foto_CAJA": foto()})
         envio.refresh_from_db()
