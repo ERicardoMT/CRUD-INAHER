@@ -18,11 +18,13 @@
         const etiquetaPaso = $("pasoRuta");
         const URLS = modal.dataset;
 
+        const LOCAL = "local";  // el pedido se queda aquí: no se empaca para envío
         const EMPAQUES = [
             ["chico", "Chico", "hasta 5 kg"],
             ["mediano", "Mediano", "hasta 10 kg"],
             ["grande", "Grande", "hasta 25 kg"],
             ["extra grande", "Extra grande", "más de 25 kg"],
+            [LOCAL, "Local", "se queda aquí · sin tarea de Empaquetar"],
         ];
         const PREGUNTAS = {
             tornillo: "¿Hay tornillo a la medida (comprado o en stock)?",
@@ -247,7 +249,8 @@
             });
 
             let empaquetar = null;
-            if (empaque && grupos.length) {
+            if (empaque === LOCAL) avisos.push("Local: el pedido se queda aquí, no lleva tarea de Empaquetar.");
+            else if (empaque && grupos.length) {
                 const ultimo = Math.max.apply(null, grupos.map(function (g) { return g.pasos.length; }));
                 const mq = motor.maquinasDe("Empaquetar");
                 empaquetar = { orden: ultimo + 1, madre: "Empaquetar", detallada: `Empaquetar pedido ${empaque}`,
