@@ -125,6 +125,30 @@ class EnviosTests(TestCase):
         self.assertEqual(envio.entrega.recibe, "Omar Ramírez")
         self.assertEqual(envio.entrega.paqueteria, Entrega.Paqueteria.CLIENTE_RECOGE)
 
+    def test_local_solo_pide_la_foto_de_la_entrega(self):
+        """S12 (09-dic): el pedido local no se empaca; las fotos de caja son opcionales."""
+        envio = self.abrir(Envio.Tipo.LOCAL)
+        url = reverse("envios:ficha", args=[envio.pk])
+        r = self.client.get(url)
+        self.assertContains(r, "la de la entrega es obligatoria; las de caja, opcionales")
+        self.assertContains(r, "<small>(opcional)</small>", count=2)
+        r = self.client.post(url, {"accion": "guardar", "recoge": "Omar Ramírez"}, follow=True)
+        self.assertContains(r, "Guardado.")  # A11: «Guardar sin entregar» avisa
+        self.client.post(url, {"accion": "enviar", "recoge": "Omar Ramírez", "foto_COMPROBANTE": foto()})
+        self.assertTrue(Envio.objects.get(pk=envio.pk).cerrado)
+
+    def test_por_enviar_separa_hoy_y_atrasados_de_los_que_siguen(self):
+        """A11 (09-dic): lo de hoy y lo atrasado arriba; lo empacado que sale después, aparte."""
+        hoy = timezone.localdate()
+        despues = Pedido.objects.create(numero="5180", fecha_salida=hoy + timedelta(days=3))
+        Envio.objects.create(pedido=despues, tipo=Envio.Tipo.FORANEO)
+        r = self.client.get(reverse("envios:hoy"))
+        texto = r.content.decode()
+        self.assertIn("Hoy y atrasados · 1", texto)
+        self.assertIn("Los que siguen · 1", texto)
+        self.assertLess(texto.index("#5170"), texto.index("Los que siguen"))
+        self.assertLess(texto.index("Los que siguen"), texto.index("#5180"))
+
     def test_otra_paqueteria_con_texto(self):
         self.tarea.poner_check(True, "Ángel")
         envio = self.abrir()

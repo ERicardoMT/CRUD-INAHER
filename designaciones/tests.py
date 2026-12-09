@@ -337,9 +337,10 @@ class CargaPorPersonaTests(BaseDesignacion):
         self.assertEqual((noe["hechos"], noe["pct"]), (21, 51))  # 41 − 20 restantes
 
         r = self.client.post(reverse("designaciones:toggle_hecho", args=[t.pk]), **ajax)
-        self.assertIn("width: 100%", r.json()["carga"])
+        self.assertIn("width: 100%", r.json()["avance"])  # panel Avance lleno
+        self.assertIn("41 min", r.json()["carga"])        # panel Asignada: lo que se le repartió
         noe = next(f for f in r.context["carga"] if f["operario"] == self.noe)
-        self.assertEqual((noe["hechos"], noe["pct"]), (41, 100))
+        self.assertEqual((noe["hechos"], noe["pct"], noe["con_check"], noe["faltan"]), (41, 100, 1, 0))
 
 
 class FiltrosConLoDeDesignacionTests(BaseDesignacion):

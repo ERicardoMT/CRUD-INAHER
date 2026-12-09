@@ -4,7 +4,7 @@ Módulo Envíos (Corrección 25 · 1-dic-2026).
 Por empacar → Empacado → Enviado (foráneo) o Entregado (local).
 - Empacar sigue siendo una tarea de la Designación: al palomearla, el pedido sale Empacado aquí.
 - Solo quien tiene el permiso «Puede enviar» elige foráneo o local, toma las fotos y cierra el envío.
-- Sin las fotos completas no se puede marcar Enviado ni Entregado.
+- Sin las fotos obligatorias no se puede marcar Enviado ni Entregado (local: solo la de la entrega, S12 9-dic).
 - La guía es el mismo dato que «Enviado» en la ficha del pedido (la Entrega).
 """
 from django.core.validators import FileExtensionValidator, MinValueValidator
@@ -63,6 +63,11 @@ class Envio(models.Model):
         return f"Envío {self.pedido.numero} · {self.get_tipo_display()}"
 
     # ----- fotos -----
+    @property
+    def fotos_casillas(self):
+        """Las fotos que se pueden tomar, en el orden de la ficha."""
+        return FotoEnvio.CASILLAS[self.tipo]
+
     @property
     def fotos_requeridas(self):
         return FotoEnvio.REQUERIDAS[self.tipo]
@@ -142,9 +147,14 @@ class FotoEnvio(models.Model):
         CAJA = "CAJA", "Caja cerrada"
         COMPROBANTE = "COMPROBANTE", "Comprobante de quien recoge"
 
+    CASILLAS = {
+        Envio.Tipo.FORANEO: [Tipo.PRODUCTO, Tipo.CAJA],
+        Envio.Tipo.LOCAL: [Tipo.COMPROBANTE, Tipo.PRODUCTO, Tipo.CAJA],
+    }
+    # El pedido local no se empaca: solo la foto de la entrega es obligatoria; las de caja, opcionales (S12, 09-dic)
     REQUERIDAS = {
         Envio.Tipo.FORANEO: [Tipo.PRODUCTO, Tipo.CAJA],
-        Envio.Tipo.LOCAL: [Tipo.PRODUCTO, Tipo.CAJA, Tipo.COMPROBANTE],
+        Envio.Tipo.LOCAL: [Tipo.COMPROBANTE],
     }
 
     envio = models.ForeignKey(Envio, on_delete=models.CASCADE, related_name="fotos")

@@ -6,11 +6,13 @@ import unicodedata
 from collections import defaultdict
 from datetime import date, timedelta
 
+from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
 from core.models import Configuracion
 from eficiencia.calendario import Calendario
+from pedidos.models import q_tarea_viva
 
 from .models import MADRE_EMPAQUETAR, DesignacionDia, ItemDesignacion, Maquina, Operario
 
@@ -29,7 +31,7 @@ ESTADOS = {
     "lista": ("Lista", "estado-lista"),
 }
 
-Q_ACTIVA = Q(designacion__cerrada=False, fecha_cierre__isnull=True, cerrada_al_archivar=False)
+Q_ACTIVA = q_tarea_viva()
 # La de la jornada abierta o lo ya archivado (✓ o avance). Sin las copias sin terminar que deja Nuevo día
 # en las jornadas cerradas: esa tarea siguió en la jornada nueva y, si allá se borra, ya no cuenta.
 Q_REAL = Q_ACTIVA | Q(fecha_cierre__isnull=False)
@@ -64,23 +66,93 @@ def empaquetar_al_final(pedido):
     quitar o cambiar pasos se renumera. Si ya tiene ✓ se deja como quedó.
     """
     tareas = list(ItemDesignacion.objects.filter(Q_ACTIVA, pedido=pedido).select_related("operacion_madre"))
-    empaques = [t for t in tareas if not t.partida_id and t.operacion_madre.nombre == MADRE_EMPAQUETAR]
+    empaques = [t for t in tareas if es_empaque_final(t)]
     ultimo = max((t.paso for t in tareas if t not in empaques), default=0)
     pendientes = [t.pk for t in empaques if not t.hecho and t.paso != ultimo + 1]
     if pendientes:
         ItemDesignacion.objects.filter(pk__in=pendientes).update(paso=ultimo + 1)
+    return ultimo + 1
 
 
-def tareas_activas():
-    """Todo lo que no se ha archivado, no solo lo creado hoy (punto 1 de la pantalla)."""
+def es_empaque_final(tarea):
+    """El Empaquetar de todo el pedido (sin partida): su número lo pone empaquetar_al_final, nadie más."""
+    return not tarea.partida_id and tarea.operacion_madre.nombre == MADRE_EMPAQUETAR
+
+
+def pasos_siguientes(pedido_id, sin=None):
+    """
+    El paso que sigue en cada partida ({partida_id: paso}) y en todo el pedido ({None: paso}),
+    sin contar el Empaquetar, que siempre va al final (S11, 09-dic).
+    """
+    tareas = [
+        t for t in ItemDesignacion.objects.filter(Q_ACTIVA, pedido_id=pedido_id).exclude(pk=sin)
+        .select_related("operacion_madre") if not es_empaque_final(t)
+    ]
+    siguientes = {None: max((t.paso for t in tareas), default=0) + 1}
+    for t in tareas:
+        if t.partida_id:
+            siguientes[t.partida_id] = max(siguientes.get(t.partida_id, 1), t.paso + 1)
+    return siguientes
+
+
+def paso_siguiente(pedido_id, partida_id, sin=None):
+    """Agregar tarea propone (y no deja pasar de) el paso que sigue en esa partida o en el pedido."""
+    return pasos_siguientes(pedido_id, sin).get(partida_id, 1)
+
+
+def tareas_activas(con_las_de_manana=False):
+    """
+    Todo lo que no se ha archivado, no solo lo creado hoy (punto 1 de la pantalla).
+    Sin las que se pasaron a mañana, salvo que se pidan (Nuevo día y la lista «Pasan a mañana»).
+    """
+    tareas = ItemDesignacion.objects.filter(Q_ACTIVA)
+    if not con_las_de_manana:
+        tareas = tareas.filter(para_manana=False)
     return (
-        ItemDesignacion.objects.filter(Q_ACTIVA)
+        tareas
         .select_related(
             "quien", "pedido", "pedido__cliente", "partida", "maquina",
             "operacion_madre", "operacion_detallada__madre", "operacion_detallada__tiempo_fijo",
         )
         .prefetch_related("operacion_detallada__escalones", "pedido__partidas")
     )
+
+
+def _misma_tarea(t):
+    """Las copias que deja Nuevo día de una misma tarea comparten esto."""
+    return (t.pedido_id, t.partida_id, t.paso, t.operacion_detallada_id, t.descripcion_manual)
+
+
+def acomodar_adelantadas():
+    """
+    A14 y S9 (09-dic): jornadas cerradas con fecha después de la abierta, «adelantadas» de cuando Nuevo día
+    se daba varias veces. Sus tareas sin terminar siguen en la jornada abierta, una sola vez cada una (la copia
+    más nueva); las demás copias se borran o, si tienen Min real o avance, se archivan en su día.
+    Las jornadas adelantadas que quedan vacías se quitan. Regresa cuántas tareas pasaron a la abierta.
+    """
+    abierta = jornada_abierta()
+    futuras = DesignacionDia.objects.filter(cerrada=True, fecha__gt=abierta.fecha) if abierta else None
+    if not futuras or not futuras.exists():
+        return 0
+    pendientes = (ItemDesignacion.objects.filter(designacion__in=futuras, hecho=False, fecha_cierre__isnull=True,
+                                                 cerrada_al_archivar=False)
+                  .select_related("designacion").order_by("-designacion__fecha", "-pk"))
+    vivas = {_misma_tarea(t) for t in ItemDesignacion.objects.filter(Q_ACTIVA)}
+    movidas = 0
+    with transaction.atomic():
+        for t in pendientes:
+            if _misma_tarea(t) not in vivas:
+                vivas.add(_misma_tarea(t))
+                t.designacion = abierta
+                t.save(update_fields=["designacion"])
+                movidas += 1
+            elif t.min_real is None and t.piezas_hechas <= t.piezas_base:
+                t.delete()
+            else:
+                t.fecha_cierre = t.designacion.fecha
+                t.save(update_fields=["fecha_cierre"])
+        futuras.filter(items__isnull=True).delete()
+    return movidas
 
 
 def siguiente_jornada(actual, hoy=None):
@@ -260,7 +332,11 @@ def tarjetas(tareas):
 
 
 def carga_por_persona(tareas, turno):
-    """Todas las personas activas, con o sin tareas. Libres = turno − asignados (rojo si es negativo)."""
+    """
+    Todas las personas activas, con o sin tareas, para los dos paneles (A6 y B4, 09-dic):
+    Asignada = min asignados contra el turno (libres en rojo si es negativo).
+    Avance = min estándar de lo palomeado (✓ y piezas) contra lo asignado; se llena solo.
+    """
     filas = []
     for operario in Operario.objects.filter(activo=True).order_by("orden", "nombre"):
         suyas = [t for t in tareas if t.quien_id == operario.pk]
@@ -270,9 +346,14 @@ def carga_por_persona(tareas, turno):
             "operario": operario,
             "asignados": asignados,
             "hechos": hechos,
+            "faltan": asignados - hechos,
             "libres": turno - asignados,
             "pct": min(round(hechos * 100 / asignados), 100) if asignados else 0,
+            "pct_turno": min(round(asignados * 100 / turno), 100) if turno else 0,
+            "excedido": asignados > turno,
             "tareas": len(suyas),
+            "con_check": sum(1 for t in suyas if t.hecho),
+            "sin_tiempo": sum(1 for t in suyas if t.sin_tiempo),
         })
     return filas
 

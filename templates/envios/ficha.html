@@ -73,17 +73,17 @@
     {% endif %}
 
     <section class="px-card">
-        <h2 class="px-card-titulo">2 · Fotos ({% if envio.tipo == "LOCAL" %}las 3 son obligatorias{% else %}obligatorias{% endif %})</h2>
+        <h2 class="px-card-titulo">2 · Fotos ({% if envio.tipo == "LOCAL" %}la de la entrega es obligatoria; las de caja, opcionales{% else %}obligatorias{% endif %})</h2>
         <div class="px-fotos">
             {% for f in fotos %}
-            <label class="px-foto{% if f.foto %} es-lista{% endif %}{% if forloop.last and fotos|length == 3 %} es-ancha{% endif %}">
+            <label class="px-foto{% if f.foto %} es-lista{% endif %}{% if forloop.first and fotos|length == 3 %} es-ancha{% endif %}">
                 {% if f.foto %}
                 <img src="{{ f.foto.imagen.url }}" alt="{{ f.largo }}" class="px-miniatura">
                 <span><i class="bi bi-check-lg"></i> {{ f.corto }} · {{ f.foto.tomada_en|time:"H:i" }}</span>
                 {% else %}
-                <i class="bi {{ f.icono }}"></i><span>{{ f.largo }}</span>
+                <i class="bi {{ f.icono }}"></i><span>{{ f.largo }}{% if f.opcional %} <small>(opcional)</small>{% endif %}</span>
                 {% endif %}
-                {% if editable %}<input type="file" name="foto_{{ f.tipo }}" accept="image/*" capture="environment" data-auto-subir aria-label="{{ f.largo }}">
+                {% if editable %}<input type="file" name="foto_{{ f.tipo }}" accept="image/*" data-auto-subir aria-label="{{ f.largo }}">
                 {% if f.foto %}<button type="submit" form="quitarFoto" formaction="{% url 'envios:quitar_foto' envio.pk f.tipo %}" class="px-foto-quitar"
                         onclick="return confirm('¿Eliminar la foto «{{ f.corto }}»?');" title="Eliminar foto" aria-label="Eliminar la foto {{ f.corto }}"><i class="bi bi-trash"></i></button>{% endif %}
                 {% endif %}
@@ -91,8 +91,9 @@
             {% endfor %}
         </div>
         <p class="px-ayuda" style="margin-top:8px">
+            {% if editable %}Toca un cuadro para tomar la foto con la cámara o elegirla de la galería.{% endif %}
             {% if envio.cerrado and editable %}Toca una foto para cambiarla o el bote para borrarla.
-            {% elif envio.tipo == "LOCAL" %}El comprobante de quien recoge sustituye a la firma. Cada foto guarda quién la tomó, fecha y hora.
+            {% elif envio.tipo == "LOCAL" %}El comprobante de quien recoge sustituye a la firma. El pedido local no se empaca: las fotos de caja son opcionales. Cada foto guarda quién la tomó, fecha y hora.
             {% else %}Primero el producto dentro de la caja abierta, luego la caja cerrada con la guía pegada. Se guardan con fecha, hora y quién la tomó.{% endif %}
         </p>
         {% for f in fotos %}{% if f.foto %}<div class="px-mini">{{ f.corto }}: {{ f.foto.tomada_por|default:"—" }} · {{ f.foto.tomada_en|date:"d/m/Y H:i" }} · <a href="{{ f.foto.imagen.url }}" target="_blank" rel="noopener">ver</a></div>{% endif %}{% endfor %}

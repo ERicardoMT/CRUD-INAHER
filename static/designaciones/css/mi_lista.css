@@ -278,12 +278,58 @@ body {
 
 .ml-check:active { transform: scale(0.95); }
 .ml-check:disabled { opacity: 0.5; }
+/* Espera el paso anterior: gris; al tocarla pregunta (A5 y A7, 09-dic) */
+.ml-check.es-espera { background: #9AA5B4; }
 
+/* Notas y piezas: hoja fija abajo de la pantalla. Abrirla no mueve las tarjetas, así el siguiente
+   toque no cae en otra ✓ (A7, 09-dic). */
 .ml-abierta {
-    grid-column: 1 / -1;
-    padding: 8px 6px 4px;
-    border-top: 1px solid var(--ml-borde);
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 40;
+    max-width: 560px;
+    max-height: 75vh;
+    margin: 0 auto;
+    padding: 14px 16px max(18px, env(safe-area-inset-bottom));
+    overflow-y: auto;
+    border-radius: 18px 18px 0 0;
+    background: #FFFFFF;
+    box-shadow: 0 -8px 28px rgba(15, 30, 55, 0.28);
 }
+
+.ml-fondo {
+    position: fixed;
+    inset: 0;
+    z-index: 35;
+    background: rgba(15, 30, 55, 0.45);
+}
+
+.ml-hoja-titulo {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+    font-size: 17px;
+    line-height: 1.25;
+}
+
+.ml-cerrar {
+    flex-shrink: 0;
+    width: 44px;
+    height: 44px;
+    border: 1px solid var(--ml-borde);
+    border-radius: 10px;
+    background: #FFFFFF;
+    color: var(--ml-texto);
+    font-size: 18px;
+}
+
+.ml-abierta .ml-detalle { display: inline-block; margin: 0 0 12px; }
+/* La tarjeta abierta solo se marca: su hoja sale abajo y no cambia el acomodo */
+.ml-tarea.is-abierta { border-color: var(--ml-navy); box-shadow: 0 0 0 2px rgba(32, 61, 107, 0.25); }
 
 .ml-nota-pedido { margin: 0 0 12px; background: #FFF8E6; border-radius: 8px; padding: 8px 10px; }
 .ml-nota-pedido span { display: block; color: var(--ml-suave); font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
@@ -496,8 +542,7 @@ body {
     .ml-tareas { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 10px 0; gap: 10px; }
     .ml-lista { padding-right: 24px; padding-left: 24px; }
     .ml-terminadas { margin-right: 0; margin-left: 0; }
-    /* La tarea abierta (para anotar piezas) ocupa todo el ancho */
-    .ml-tarea.is-abierta { grid-column: 1 / -1; }
+    .ml-abierta { bottom: 16px; border-radius: 18px; }   /* hoja flotante en tableta y computadora */
 }
 
 /* Computadora: tres columnas */

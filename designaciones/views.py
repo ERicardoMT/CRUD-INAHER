@@ -6,9 +6,8 @@ import json
 from datetime import timedelta
 
 from django.contrib import messages
-from django.core import serializers
 from django.db import transaction
-from django.db.models import Count, F, Max
+from django.db.models import Count, F
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
@@ -19,6 +18,8 @@ from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
+from borrados.models import PedidoBorrado
+from borrados.servicios import mandar_tareas_a_borrados, restaurar
 from core.roles import EDITAR, IMPRIMIR, NUEVO_DIA, PALOMEAR, nombre_de, permisos_de, requiere
 from pedidos.models import MovimientoPedido, Pedido
 
@@ -29,6 +30,7 @@ from .models import (
 )
 
 DESHACER_SEGUNDOS = 10
+BORRAR_SIN_ESCRIBIR = 10  # más tareas, o de más de un pedido, piden escribir BORRAR (N4, 09-dic)
 
 
 def sincronizar_pedidos(*pedidos):
@@ -75,10 +77,13 @@ def _datos_pantalla(request):
         "maquinas": maquinas,
         "permisos": permisos_de(request.user),
         "resumen_dia": reglas.resumen_nuevo_dia(tareas),
+        "manana": list(reglas.tareas_activas(con_las_de_manana=True).filter(para_manana=True)),
     }
 
 
 def designacion_hoy(request):
+    if reglas.acomodar_adelantadas():  # tareas que se quedaron en jornadas adelantadas regresan al pizarrón (A14)
+        messages.info(request, "Se regresaron a hoy tareas sin terminar que estaban en jornadas adelantadas.")
     datos = _datos_pantalla(request)
     jornada = reglas.jornada_activa()
     datos.update({
@@ -91,18 +96,20 @@ def designacion_hoy(request):
         "dia_anterior": DesignacionDia.objects.filter(fecha__lt=jornada.fecha)
                         .order_by("-fecha").values_list("fecha", flat=True).first(),
         "deshacer": _deshacer_vigente(request),
+        "borrar_sin_escribir": BORRAR_SIN_ESCRIBIR,
     })
     return render(request, "designaciones/designacion_hoy.html", datos)
 
 
 def _fragmentos(request):
-    """Tabla, tarjetas y carga por persona ya calculadas, para reemplazarlas sin recargar la página."""
+    """Tabla, tarjetas y los dos paneles de carga ya calculados, para reemplazarlos sin recargar la página."""
     datos = _datos_pantalla(request)
     return {
         "ok": True,
         "tabla": render_to_string("designaciones/_filas.html", datos, request=request),
         "tarjetas": render_to_string("designaciones/_tarjetas.html", datos, request=request),
-        "carga": render_to_string("designaciones/_carga.html", datos, request=request),
+        "carga": render_to_string("designaciones/_carga.html", {**datos, "vista": "asignada"}, request=request),
+        "avance": render_to_string("designaciones/_carga.html", {**datos, "vista": "avance"}, request=request),
     }
 
 
@@ -209,11 +216,10 @@ def _completar_tarea(tarea):
     if tarea.es_stock:
         tarea.partida = None
         tarea.paso = 0
-    elif not tarea.paso:
-        ultimo = ItemDesignacion.objects.filter(
-            reglas.Q_ACTIVA, pedido=tarea.pedido, partida=tarea.partida,
-        ).exclude(pk=tarea.pk).aggregate(m=Max("paso"))["m"]
-        tarea.paso = (ultimo or 0) + 1
+    else:
+        siguiente = reglas.paso_siguiente(tarea.pedido_id, tarea.partida_id, sin=tarea.pk)
+        if not tarea.paso or tarea.paso > siguiente:
+            tarea.paso = siguiente  # sin huecos: a lo más, el paso que sigue (S11, 09-dic)
     if not tarea.maquina_id:
         if tarea.operacion_detallada.es_tarea_especial:
             tarea.maquina = Maquina.objects.filter(nombre=MAQUINA_MANUAL).first()
@@ -284,20 +290,21 @@ def _deshacer_vigente(request):
 
 
 def _quitar(request, tareas):
-    """Quitar de hoy: borra (no archiva). Guarda una copia para Deshacer durante 10 s."""
-    tareas = list(tareas.select_related("pedido"))
-    if not tareas:
+    """
+    Borrar tareas: salen de Designación y van a Borrados, de donde se restauran (A2, 09-dic).
+    Deshacer (10 s) las regresa desde ese mismo registro.
+    """
+    pedidos = list(Pedido.objects.filter(pk__in=tareas.values("pedido")))
+    borrado = mandar_tareas_a_borrados(tareas, nombre_de(request.user))
+    if not borrado:
         return 0
     request.session["designacion_deshacer"] = {
-        "datos": serializers.serialize("json", tareas),
-        "cuantas": len(tareas),
+        "borrado": borrado.pk,
+        "cuantas": borrado.tareas,
         "vence": (timezone.now() + timedelta(seconds=DESHACER_SEGUNDOS)).timestamp(),
     }
-    pedidos = [t.pedido for t in tareas]
-    with transaction.atomic():
-        ItemDesignacion.objects.filter(pk__in=[t.pk for t in tareas]).delete()
     sincronizar_pedidos(*pedidos)
-    return len(tareas)
+    return borrado.tareas
 
 
 @require_POST
@@ -314,26 +321,52 @@ def quitar_seleccionadas(request):
     if not ids:
         messages.warning(request, "Marca al menos una tarea con la casilla de la izquierda.")
         return _a_la_pantalla(request)
-    _quitar(request, ItemDesignacion.objects.filter(reglas.Q_ACTIVA, pk__in=ids))
+    tareas = ItemDesignacion.objects.filter(reglas.Q_ACTIVA, pk__in=ids)
+    muchas = tareas.count() > BORRAR_SIN_ESCRIBIR or tareas.order_by().values("pedido").distinct().count() > 1
+    if muchas and (request.POST.get("confirmar") or "").strip().upper() != "BORRAR":
+        messages.error(request, f"No se borró nada: para borrar más de {BORRAR_SIN_ESCRIBIR} tareas "
+                                "o de más de un pedido hay que escribir BORRAR.")
+        return _a_la_pantalla(request)
+    _quitar(request, tareas)
     return _a_la_pantalla(request)
 
 
 @require_POST
 @requiere(EDITAR)
 def deshacer_quitar(request):
-    copia = request.session.pop("designacion_deshacer", None)
-    if not copia:
+    copia = request.session.pop("designacion_deshacer", None) or {}
+    borrado = PedidoBorrado.objects.filter(pk=copia.get("borrado"), tipo=PedidoBorrado.Tipo.TAREAS).first()
+    if not borrado:
         messages.info(request, "No hay nada que deshacer.")
     elif timezone.now().timestamp() > copia["vence"] + 5:  # 5 s de gracia por la red
-        messages.warning(request, "Ya pasó el tiempo para deshacer.")
+        messages.warning(request, "Ya pasó el tiempo para deshacer: las tareas siguen en Borrados.")
     else:
-        pedidos = []
-        with transaction.atomic():
-            for obj in serializers.deserialize("json", copia["datos"]):
-                obj.save()
-                pedidos.append(obj.object.pedido)
-        sincronizar_pedidos(*pedidos)
-        messages.success(request, f"Se regresaron {copia['cuantas']} tarea(s).")
+        try:
+            sincronizar_pedidos(*restaurar(borrado))
+            messages.success(request, f"Se regresaron {borrado.tareas} tarea(s).")
+        except ValueError as exc:
+            messages.error(request, f"No se regresaron las tareas. {exc}")
+    return _a_la_pantalla(request)
+
+
+@require_POST
+@requiere(EDITAR)
+def pasar_a_manana(request):
+    """
+    Opciones › Pasar a mañana: saca del día las tareas marcadas sin borrarlas (A2, 09-dic).
+    No salen en la tabla, en Mi lista ni en la carga; con «Nuevo día» regresan solas. «Regresar a hoy» las devuelve.
+    """
+    ids = [i for i in request.POST.getlist("item_ids") if i.isdigit()]
+    regresar = request.POST.get("regresar") == "1"
+    if not ids:
+        messages.warning(request, "Marca al menos una tarea con la casilla de la izquierda.")
+        return _a_la_pantalla(request)
+    tareas = ItemDesignacion.objects.filter(reglas.Q_ACTIVA, pk__in=ids, para_manana=regresar)
+    if not regresar:
+        tareas = tareas.filter(hecho=False)  # lo palomeado ya se hizo hoy
+    n = tareas.update(para_manana=not regresar)
+    messages.success(request, f"{n} tarea(s) regresaron a hoy." if regresar
+                     else f"{n} tarea(s) pasan a mañana: salen de hoy y regresan con «Nuevo día».")
     return _a_la_pantalla(request)
 
 
@@ -381,9 +414,10 @@ def cerrar_dia():
     Las tareas solo pasan al día hábil siguiente a hoy: si la jornada abierta ya es ese día,
     se cierra en su lugar (se archivan ✓ y avances) sin adelantar la fecha.
     """
+    reglas.acomodar_adelantadas()  # nada se queda fuera del pizarrón en jornadas adelantadas (A14 y S9)
     actual = reglas.jornada_activa()
     siguiente = reglas.siguiente_jornada(actual)
-    tareas = list(reglas.tareas_activas())
+    tareas = list(reglas.tareas_activas(con_las_de_manana=True))
     archivadas = con_avance = sin_avance = 0
 
     with transaction.atomic():
@@ -407,6 +441,7 @@ def cerrar_dia():
             continuacion = ItemDesignacion.objects.get(pk=t.pk)
             continuacion.pk = None
             continuacion.designacion = nuevo
+            continuacion.para_manana = False  # ya es mañana: regresa a la tabla
             continuacion.min_real, continuacion.min_real_por, continuacion.min_real_en = None, "", None
 
             if t.tiene_avance:
@@ -416,12 +451,13 @@ def cerrar_dia():
                 # Lo de hoy se archiva: piezas hechas hoy y Min hechos hoy (el estándar de ese día)
                 piezas_hoy, min_hoy = t.hechas_hoy, t.min_hechos_hoy
                 t.fecha_cierre, t.cierre = _fecha_de(t), ItemDesignacion.Cierre.AVANCE
+                t.min_exactos = t.operacion_detallada.minutos_exactos(piezas_hoy)  # lleva Hechas: min/pz × piezas
                 t.cantidad = t.piezas_hechas = piezas_hoy
                 t.piezas_base = 0
                 t.minutos, t.min_restantes = min_hoy, 0
                 t.hecho = True
                 t.save(update_fields=["fecha_cierre", "cierre", "cantidad", "piezas_hechas",
-                                      "piezas_base", "minutos", "min_restantes", "hecho"])
+                                      "piezas_base", "minutos", "min_exactos", "min_restantes", "hecho"])
                 con_avance += 1
             else:
                 if not en_su_lugar:
@@ -429,6 +465,7 @@ def cerrar_dia():
                 sin_avance += 1
 
         DesignacionDia.objects.filter(cerrada=False).exclude(pk=nuevo.pk).update(cerrada=True)
+        ItemDesignacion.objects.filter(reglas.Q_ACTIVA, para_manana=True).update(para_manana=False)  # cerrada en su lugar
     return siguiente, archivadas, con_avance, sin_avance
 
 
@@ -546,32 +583,36 @@ def api_pedido_info(request):
     pedido = Pedido.objects.filter(pk=pedido_id).prefetch_related("partidas").first() if pedido_id.isdigit() else None
     if not pedido:
         return JsonResponse({"error": "No existe"}, status=404)
+    pasos = reglas.pasos_siguientes(pedido.pk)
     return JsonResponse({
         "descripcion": pedido.descripcion,
         "cantidad": pedido.cantidad,
         "fecha_salida": pedido.fecha_salida.strftime("%Y-%m-%d") if pedido.fecha_salida else "",
-        "partidas": [{"id": x.pk, "cantidad": x.cantidad, "descripcion": x.descripcion} for x in pedido.partidas.all()],
+        "paso": pasos[None],
+        "partidas": [
+            {"id": x.pk, "cantidad": x.cantidad, "descripcion": x.descripcion, "paso": pasos.get(x.pk, 1)}
+            for x in pedido.partidas.all()
+        ],
     })
 
 
 # ---------------------------------------------------------------- Cargar ruta de pedido (regla 7)
 
 def _pedidos_para_ruta():
-    """Pedidos activos: primero los que no tienen ruta cargada, por fecha de salida."""
-    pedidos = list(Pedido.objects.carga_planta().annotate(tareas=Count("items_designacion")))
+    """Pedidos activos: primero los que no tienen tareas vivas («ya tiene ruta» solo con tareas vivas), por fecha de salida."""
+    pedidos = list(Pedido.objects.carga_planta().con_ruta())
     lejana = timezone.localdate().replace(year=9999)
-    pedidos.sort(key=lambda p: (p.tareas > 0, p.fecha_salida or lejana, p.numero))
+    pedidos.sort(key=lambda p: (p.tiene_ruta, p.fecha_salida or lejana, p.numero))
     return pedidos
 
 
 @require_GET
 def api_ruta_pedido(request):
-    """Partidas del pedido tal como se capturaron, y cuántas tareas tiene ya cada una (activas o archivadas)."""
+    """Partidas del pedido tal como se capturaron, y cuántas tareas vivas tiene ya cada una en Designación."""
     pedido_id = request.GET.get("pedido_id") or ""
     pedido = get_object_or_404(Pedido.objects.prefetch_related("partidas"), pk=pedido_id if pedido_id.isdigit() else 0)
     cargadas = dict(
-        ItemDesignacion.objects.filter(pedido=pedido, partida__isnull=False)
-        .filter(reglas.Q_REAL)
+        ItemDesignacion.objects.filter(reglas.Q_ACTIVA, pedido=pedido, partida__isnull=False)
         .values_list("partida").annotate(n=Count("pk"))
     )
     alerta = pedido.alerta_estado
@@ -648,9 +689,9 @@ def cargar_ruta(request):
     if any(g.get("partida_id") not in partidas for g in grupos):
         return JsonResponse({"ok": False, "error": "Una partida no es de este pedido."}, status=400)
 
-    # Ya cargada (activas o archivadas): pide confirmar antes de cargarla otra vez
+    # Con tareas vivas: pide confirmar antes de cargarla otra vez (lo borrado o ya archivado no cuenta, A1)
     repetidas = [partidas[g["partida_id"]].descripcion for g in grupos
-                 if partidas[g["partida_id"]].items_designacion.exists()]
+                 if partidas[g["partida_id"]].items_designacion.filter(reglas.Q_ACTIVA).exists()]
     if repetidas and not datos.get("confirmar"):
         return JsonResponse({"ok": False, "confirmar": True, "repetidas": repetidas})
 

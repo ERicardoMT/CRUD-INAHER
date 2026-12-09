@@ -119,8 +119,19 @@ def administradores_activos():
         User.objects.filter(is_active=True, groups__name=NOMBRE_GRUPO[ADMINISTRADOR])
 
 
-def nombre_persona(datos):
-    return f"{datos.get('first_name', '')} {datos.get('last_name', '')}".strip()
+def _persona_de_otro(nombre, usuario=None):
+    ocupada = Operario.objects.filter(nombre__iexact=nombre, usuario__isnull=False)
+    return (ocupada.exclude(usuario=usuario) if usuario else ocupada).exists()
+
+
+def nombre_persona(datos, usuario=None):
+    """
+    Como sale en el pizarrón: solo el nombre («Noe»), como las personas de Catálogos;
+    con apellido si ese nombre ya es de otra cuenta. El apellido siempre queda en la cuenta (A13).
+    """
+    nombre = datos.get("first_name", "").strip()
+    completo = f"{nombre} {datos.get('last_name', '').strip()}".strip()
+    return completo if _persona_de_otro(nombre, usuario) else nombre
 
 
 def persona_para(user, nombre):
@@ -161,8 +172,9 @@ class UsuarioForm(forms.Form):
         help_text="Con este nombre entra. Sin espacios: letras, números y . _ -",
         widget=forms.TextInput(attrs={"autocomplete": "off", "autocapitalize": "none", "placeholder": "ej. ernesto"}),
     )
+    # Nombre y apellido obligatorios: la bitácora dice quién hizo qué (A13, 09-dic)
     first_name = forms.CharField(label="Nombre", max_length=150, widget=forms.TextInput(attrs={"placeholder": "ej. Ernesto"}))
-    last_name = forms.CharField(label="Apellido", max_length=150, required=False)
+    last_name = forms.CharField(label="Apellido", max_length=150, widget=forms.TextInput(attrs={"placeholder": "ej. López"}))
     rol = forms.ChoiceField(label="Rol", choices=ROLES.items(), widget=forms.RadioSelect)
     persona = forms.ModelChoiceField(
         label="Persona de Catálogos", queryset=Operario.objects.none(), required=False,
@@ -212,12 +224,10 @@ class UsuarioForm(forms.Form):
         datos = super().clean()
         # Trabajador sin persona elegida: se crea sola con su nombre, salvo que ese nombre ya sea de otro usuario
         if datos.get("rol") == TRABAJADOR and not datos.get("persona") and datos.get("first_name"):
-            ocupada = Operario.objects.filter(nombre__iexact=nombre_persona(datos), usuario__isnull=False)
-            if self.usuario:
-                ocupada = ocupada.exclude(usuario=self.usuario)
-            if ocupada.exists():
-                self.add_error("first_name", f"Ya hay una persona «{nombre_persona(datos)}» con otra cuenta: "
-                                             "agrega el apellido para distinguirla.")
+            nombre = nombre_persona(datos, self.usuario)
+            if _persona_de_otro(nombre, self.usuario):
+                self.add_error("first_name", f"Ya hay una persona «{nombre}» con otra cuenta: "
+                                             "elige su persona de Catálogos o distingue el nombre.")
         if self.usuario and datos.get("rol") != ADMINISTRADOR and rol_de(self.usuario) == ADMINISTRADOR \
                 and not self.usuario.is_superuser and administradores_activos().distinct().count() <= 1:
             self.add_error("rol", "Es el único administrador: primero da de alta otro.")
@@ -252,7 +262,7 @@ class UsuarioForm(forms.Form):
         # Persona de Catálogos: el trabajador siempre tiene una (se crea sola si no se eligió)
         persona = datos.get("persona")
         if not persona and datos["rol"] == TRABAJADOR:
-            persona = persona_para(user, nombre_persona(datos))
+            persona = persona_para(user, nombre_persona(datos, user))
         anterior = Operario.objects.filter(usuario=user).exclude(pk=getattr(persona, "pk", None))
         anterior.update(usuario=None)
         if persona:
@@ -307,10 +317,12 @@ def lista(request):
         u.rol_clave = rol_de(u)
         u.rol_nombre = ROLES.get(u.rol_clave, "Sin rol")
         u.persona = getattr(u, "operario", None) if hasattr(u, "operario") else None
+        u.falta_nombre = not (u.first_name.strip() and u.last_name.strip())
     activos = [u for u in usuarios if u.is_active]
     sin_cuenta = Operario.objects.filter(usuario__isnull=True, activo=True).order_by("orden", "nombre")
     return render(request, "core/usuarios/lista.html", {
         "usuarios": usuarios,
+        "sin_nombre": [u for u in activos if u.falta_nombre],
         "sin_cuenta": sin_cuenta,
         "conteo": {
             "activos": len(activos),

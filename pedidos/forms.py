@@ -1,9 +1,31 @@
+from datetime import timedelta
+
 from django import forms
 from django.core.exceptions import ValidationError
 from django.forms import BaseInlineFormSet, inlineformset_factory
+from django.utils import timezone
+
+from eficiencia.calendario import Calendario
 
 from .models import AdjuntoPedido, Cliente, Entrega, PartidaPedido, Pedido, max_5mb
 from .fotos import comprimir_foto
+
+PLAZO_SIN_HISTORIA = 10  # días, mientras no haya pedidos con fecha de salida
+
+
+def fecha_salida_sugerida(hoy=None):
+    """
+    Hoy más lo que suelen tardar los últimos 20 pedidos (la mediana de captura → salida),
+    en día hábil. Solo se propone: se puede cambiar (A10, 09-dic).
+    """
+    hoy = hoy or timezone.localdate()
+    plazos = sorted(
+        (salida - captura).days for captura, salida in
+        Pedido.objects.exclude(fecha_salida=None).exclude(fecha_captura=None)
+        .order_by("-pk").values_list("fecha_captura", "fecha_salida")[:20]
+    )
+    plazo = max(plazos[len(plazos) // 2], 1) if plazos else PLAZO_SIN_HISTORIA
+    return Calendario().siguiente_habil(hoy + timedelta(days=plazo))
 
 
 def mensaje_numero_ocupado(pedido):
@@ -84,6 +106,11 @@ class PedidoForm(forms.ModelForm):
             self.fields["numero"].help_text = (
                 "El número de pedido proviene del SAE y no se puede modificar."
             )
+        else:
+            # Registrar: el cursor empieza en Número y la salida ya viene propuesta (A10, 09-dic)
+            self.fields["numero"].widget.attrs["autofocus"] = True
+            if not self.is_bound:
+                self.initial.setdefault("fecha_salida", fecha_salida_sugerida())
         self.fields["detenido_por"].help_text = ""
         # ENTREGADO solo se registra con fecha y cantidad (botón "Registrar entrega")
         if self.instance.estado != Pedido.Estado.ENTREGADO:

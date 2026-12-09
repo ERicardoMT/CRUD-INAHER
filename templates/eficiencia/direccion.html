@@ -10,6 +10,14 @@
 
         <section class="efic-panel efic-panel-ancho">
             <h3>Carga de la semana · minutos pendientes contra capacidad</h3>
+            {% if sin_ruta %}
+            <div class="efic-sin-ruta" role="alert">
+                <strong><i class="bi bi-exclamation-octagon"></i> Pedidos sin ruta: {{ sin_ruta|length }}</strong>
+                <span>no suman en la carga hasta que se cargue su ruta en Designación ·
+                    {% for p in sin_ruta %}<a href="{% url 'pedidos:detalle' p.pk %}">#{{ p.numero }}</a> {% if p.fecha_salida %}sale {{ p.fecha_salida|date:"D d/m"|lower }}{% else %}sin fecha{% endif %}{% if not forloop.last %} · {% endif %}{% endfor %}
+                </span>
+            </div>
+            {% endif %}
             <div class="table-responsive">
                 <table class="table-designacion tabla-pedidos tabla-efic align-middle" data-tabla="efic-carga">
                     <thead>
@@ -110,7 +118,7 @@
                         <tr class="fila-pedido">
                             <td data-label="Persona"><strong>{{ p.nombre }}</strong></td>
                             <td data-label="Tareas medidas" class="text-end">{{ p.tareas }}</td>
-                            <td data-label="Min estándar" class="text-end">{{ p.estandar }}</td>
+                            <td data-label="Min estándar" class="text-end">{{ p.estandar|floatformat:"-1" }}</td>
                             <td data-label="Min real" class="text-end">{{ p.real|floatformat:"-1" }}</td>
                             <td data-label="Eficiencia" class="text-end">{% if p.pct is not None %}<strong class="{{ p.clase }}">{{ p.pct }} %</strong>{% endif %}</td>
                         </tr>

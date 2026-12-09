@@ -1,5 +1,6 @@
 // Agregar / editar tarea (regla 6):
-// - Pedido → sus partidas; la partida propone su Cant (sin partida: el total del pedido).
+// - Pedido → sus partidas; la partida propone su Cant (sin partida: el total del pedido)
+//   y el paso que sigue (S11); un paso escrito a mano no se toca.
 // - Operación madre → solo sus detalladas y solo las máquinas de su tipo; con una sola opción se pone sola.
 // - Tarea especial → pide Min estimado por pieza y nace en Tarea manual.
 (function () {
@@ -7,10 +8,10 @@
 
     document.addEventListener("DOMContentLoaded", function () {
         const $ = function (id) { return document.getElementById(id); };
-        const pedido = $("id_pedido"), partida = $("id_partida"), cantidad = $("id_cantidad");
+        const pedido = $("id_pedido"), partida = $("id_partida"), cantidad = $("id_cantidad"), paso = $("id_paso");
         const madre = $("id_operacion_madre"), detallada = $("id_operacion_detallada"), maquina = $("id_maquina");
         const cajaEspecial = $("boxMinEstimado"), minEstimado = $("id_min_estimado_pz");
-        let totalPedido = null;
+        let totalPedido = null, pasoPedido = null;
 
         function opcion(valor, texto, extra) {
             const o = document.createElement("option");
@@ -27,14 +28,15 @@
             const vacia = partida.options[0] ? partida.options[0].textContent : "Todo el pedido";
             partida.innerHTML = "";
             partida.appendChild(opcion("", vacia));
-            totalPedido = null;
+            totalPedido = pasoPedido = null;
             if (!pedido.value) { if (proponer && cantidad && !cantidad.value) cantidad.value = ""; return; }
             fetch(`/designacion/api/pedido-info/?pedido_id=${encodeURIComponent(pedido.value)}`)
                 .then(function (r) { return r.json(); })
                 .then(function (d) {
                     totalPedido = d.cantidad;
+                    pasoPedido = d.paso;
                     (d.partidas || []).forEach(function (p) {
-                        const o = opcion(p.id, `${p.cantidad} · ${p.descripcion}`, { cantidad: p.cantidad });
+                        const o = opcion(p.id, `${p.cantidad} · ${p.descripcion}`, { cantidad: p.cantidad, paso: p.paso });
                         if (String(p.id) === elegida) o.selected = true;
                         partida.appendChild(o);
                     });
@@ -44,10 +46,17 @@
         }
 
         function proponerCantidad() {
-            if (!cantidad) return;
             const o = partida && partida.selectedOptions[0];
-            if (o && o.dataset.cantidad) cantidad.value = o.dataset.cantidad;
-            else if (totalPedido !== null) cantidad.value = totalPedido;
+            if (cantidad) {
+                if (o && o.dataset.cantidad) cantidad.value = o.dataset.cantidad;
+                else if (totalPedido !== null) cantidad.value = totalPedido;
+            }
+            // El paso que sigue, salvo que lo hayan escrito a mano
+            const siguiente = o && o.dataset.paso ? o.dataset.paso : pasoPedido;
+            if (paso && siguiente && (!paso.value || paso.dataset.propuesto)) {
+                paso.value = siguiente;
+                paso.dataset.propuesto = "1";
+            }
         }
 
         // ---------------- madre, detallada y máquina
@@ -92,6 +101,7 @@
 
         if (pedido) pedido.addEventListener("change", function () { cargarPartidas(true); });
         if (partida) partida.addEventListener("change", proponerCantidad);
+        if (paso) paso.addEventListener("input", function () { delete paso.dataset.propuesto; });
         if (madre) madre.addEventListener("change", function () { cargarDetalladas(true); });
         if (detallada) detallada.addEventListener("change", revisarEspecial);
 

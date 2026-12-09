@@ -69,8 +69,22 @@
             .then(function (datos) {
                 motor.cargarDatos(datos);
                 aviso("Elige el pedido. Se cargan las partidas marcadas.", "secondary");
+                abrirConPedidoDeLaLiga();
             })
             .catch(function (e) { aviso(e.message, "danger"); });
+
+        // «Guardar y cargar ruta» en Registrar pedido llega con ?ruta=<id>: abre con ese pedido elegido (A10/P1)
+        function abrirConPedidoDeLaLiga() {
+            const liga = new URL(window.location.href);
+            const id = liga.searchParams.get("ruta");
+            if (!id) return;
+            liga.searchParams.delete("ruta");
+            window.history.replaceState(null, "", liga.pathname + liga.search + liga.hash);  // al recargar no se vuelve a abrir
+            if (!Array.from(selectPedido.options).some(function (o) { return o.value === id; })) return;
+            selectPedido.value = id;
+            selectPedido.dispatchEvent(new Event("change"));
+            bootstrap.Modal.getOrCreateInstance(modal).show();
+        }
 
         // ---------------------------------------------------------------- paso 1 · pedido y partidas
         function lecturaDe(texto) {

@@ -1,17 +1,27 @@
-{# Carga por persona (regla 5): todas las personas activas. Libres = turno − asignados #}
+{# Carga por persona (regla 5, A6 y B4 09-dic): todas las personas activas, mismo orden en los dos paneles. #}
+{# vista="asignada": min asignados contra el turno · vista="avance": min hechos (✓ y piezas) contra lo asignado. #}
 {% for fila in carga %}
 <div class="operario-resumen-item mb-3">
     <div class="d-flex justify-content-between align-items-center mb-1">
         <strong class="operario-name">{{ fila.operario.nombre }}</strong>
-        <span class="small fw-semibold">{{ fila.asignados }} min</span>
+        <span class="small fw-semibold">{% if vista == "avance" and fila.asignados %}{{ fila.hechos }} de {{ fila.asignados }}{% elif vista == "avance" %}{{ fila.hechos }}{% else %}{{ fila.asignados }}{% endif %} min</span>
     </div>
     <div class="progress" style="height: 6px;">
-        <div class="progress-bar {% if fila.pct == 100 %}bg-success{% else %}bg-primary{% endif %}" role="progressbar"
-             style="width: {{ fila.pct }}%;" title="{{ fila.pct }}%"></div>
+        {% if vista == "avance" %}
+        <div class="progress-bar bg-success" role="progressbar" style="width: {{ fila.pct }}%;" title="{{ fila.pct }} % hecho"></div>
+        {% else %}
+        <div class="progress-bar {% if fila.excedido %}bg-danger{% else %}bg-primary{% endif %}" role="progressbar"
+             style="width: {{ fila.pct_turno }}%;" title="{{ fila.pct_turno }} % del turno"></div>
+        {% endif %}
     </div>
     <div class="d-flex justify-content-between align-items-center mt-1">
-        <small class="text-muted">hechos {{ fila.hechos }}</small>
+        {% if vista == "avance" %}
+        <small class="text-muted">hechas {{ fila.con_check }} de {{ fila.tareas }}</small>
+        <small class="fw-semibold text-muted">{% if fila.tareas and not fila.asignados %}sin tiempo{% else %}faltan {{ fila.faltan }}{% endif %}</small>
+        {% else %}
+        <small class="text-muted">{{ fila.tareas }} tarea{{ fila.tareas|pluralize }}{% if fila.sin_tiempo == fila.tareas and fila.tareas %} sin tiempo{% elif fila.sin_tiempo %} · {{ fila.sin_tiempo }} sin tiempo{% endif %}</small>
         <small class="fw-semibold {% if fila.libres < 0 %}text-danger{% else %}text-muted{% endif %}">libres {{ fila.libres }}</small>
+        {% endif %}
     </div>
 </div>
 {% empty %}

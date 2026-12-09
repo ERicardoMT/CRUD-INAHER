@@ -1029,6 +1029,32 @@ textarea.form-control {
 .designacion-grid.carga-oculta .designacion-side-col {
     display: none;
 }
+
+/* Carga por persona en dos paneles (Asignada y Avance, A6 y B4 09-dic): flotan juntos a la derecha
+   y crecen hasta enseñar a todas las personas, sin barra interna (N3, 09-dic). Si no caben en la
+   pantalla, bajan con la página hasta enseñar su final y ahí se quedan (el «top» lo pone el script). */
+.carga-paneles {
+    position: sticky;
+    top: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.carga-panel[hidden] { display: none; }
+
+/* La ✓ siempre a la vista (B4): si la tabla no cabe, la columna se queda pegada a la orilla derecha */
+@media (min-width: 761px) {
+    .tabla-designacion-v2 .col-palomita {
+        position: sticky;
+        right: 0;
+        z-index: 2;
+        box-shadow: inset 1px 0 0 var(--border), -6px 0 8px -6px rgba(15, 30, 55, 0.25);
+    }
+
+    .tabla-designacion-v2 thead .col-palomita { z-index: 4; }
+    .tabla-designacion-v2 .fila-hecha td.col-palomita { opacity: 1; background: #F6FBF7; }
+}
 [data-alternar-carga]:not(.btn-close)[aria-expanded="true"] {
     background-color: #F2F7FC;
 }
@@ -1156,6 +1182,12 @@ textarea.form-control {
     .designacion-side-col {
         width: 100%;
         flex: auto;
+    }
+    /* Tableta: los dos paneles lado a lado; celular: uno abajo del otro */
+    .carga-paneles {
+        position: static;
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
     }
 }
 
@@ -3502,6 +3534,23 @@ textarea.form-control {
 .cabe-si { color: #15803D; font-weight: 800; }
 .cabe-no { color: #DC2626; font-weight: 800; }
 
+/* Dirección › Carga de la semana: pedidos que aún no suman porque no tienen ruta (A3, 09-dic) */
+.efic-sin-ruta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    margin: 0 0 10px;
+    padding: 8px 12px;
+    border: 1px solid #FECACA;
+    border-left: 4px solid #DC2626;
+    border-radius: 8px;
+    background: #FEF2F2;
+    color: #991B1B;
+    font-size: 13px;
+}
+
+.efic-sin-ruta a { color: #991B1B; font-weight: 700; }
+
 .tabla-efic tr.efic-hoy td {
     background: #FFF8E6;
     color: #92400E;
@@ -3784,6 +3833,40 @@ textarea.form-control {
 .caja-sola { background: #F7F8FA; }
 .caja-naranja { background: #FFEDD5; }
 .caja-rojo { background: #FEF2F2; border-color: #DC2626; }
+
+/* Opciones › Pasar a mañana: lo que salió del día sin borrarse (A2, 09-dic) */
+.pasan-manana {
+    padding: 10px 16px;
+    border-top: 1px solid var(--border);
+    font-size: 13px;
+}
+
+.pasan-manana summary {
+    cursor: pointer;
+    color: var(--inaher-navy);
+    font-weight: 600;
+}
+
+.pasan-manana summary small { color: var(--text-muted); font-weight: 400; }
+
+.pasan-manana-lista {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+    gap: 6px 16px;
+    margin: 10px 0;
+    padding: 0;
+    list-style: none;
+}
+
+.pasan-manana-lista label {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    cursor: pointer;
+}
+
+.pasan-manana-lista .form-check-input { margin-top: 2px; flex-shrink: 0; }
+.pasan-manana-lista small { color: var(--text-muted); }
 
 .nuevo-dia-resumen .nd-fila {
     display: grid;

@@ -25,7 +25,19 @@ def _tareas(pedido):
 
 
 def _grupo(tareas, partida_id):
-    return sorted((t for t in tareas if t.partida_id == partida_id), key=lambda t: (t.paso, t.pk))
+    """Los pasos que se numeran 1, 2, 3…; el Empaquetar del pedido va aparte, siempre al final (S11, 09-dic)."""
+    return sorted(
+        (t for t in tareas if t.partida_id == partida_id and not reglas.es_empaque_final(t)),
+        key=lambda t: (t.paso, t.pk),
+    )
+
+
+def _vista_grupo(tareas, partida, titulo):
+    numeradas = _grupo(tareas, partida.pk if partida else None)
+    al_final = [t for t in tareas if reglas.es_empaque_final(t)] if partida is None else []
+    for tarea in al_final:
+        tarea.al_final = True
+    return {"partida": partida, "titulo": titulo, "tareas": numeradas + al_final, "siguiente": len(numeradas) + 1}
 
 
 def _ordenar_grupo(tareas):
@@ -83,7 +95,7 @@ def editar(request, pk):
                         tarea.save()  # recalcula los minutos con los tiempos actuales
                         mensaje = f"Operación del paso {tarea.paso} actualizada."
                     else:
-                        grupo.remove(tarea)
+                        grupo = [t for t in grupo if t != tarea]  # el Empaquetar no está en el grupo
                         if any(t.hecho and t.paso != n for n, t in enumerate(grupo, 1)):
                             raise ValueError("No se puede quitar: movería el número de un paso con ✓.")
                         tarea.delete()
@@ -109,9 +121,12 @@ def editar(request, pk):
                         maquina=operacion.maquina_sugerida or operacion.madre.maquina_sola(),
                         cantidad=partida.cantidad if partida else pedido.cantidad,
                     )
-                    grupo.insert(posicion - 1, nueva)
-                    _ordenar_grupo(grupo)
-                    mensaje = f"Paso agregado en la posición {posicion}."
+                    if reglas.es_empaque_final(nueva):
+                        mensaje = "Empaquetar agregado: siempre queda como último paso."
+                    else:
+                        grupo.insert(posicion - 1, nueva)
+                        _ordenar_grupo(grupo)
+                        mensaje = f"Paso agregado en la posición {posicion}."
                 else:
                     raise ValueError("Acción de ruta desconocida.")
             sincronizar_pedidos(pedido)
@@ -125,11 +140,8 @@ def editar(request, pk):
         return redirect("designaciones:editar_ruta_pedido", pk=pedido.pk)
 
     tareas = _tareas(pedido)
-    grupos = [
-        {"partida": p, "titulo": f"{p.cantidad} pzas · {p.descripcion}", "tareas": _grupo(tareas, p.pk)}
-        for p in pedido.partidas.all()
-    ]
-    grupos.append({"partida": None, "titulo": "Todo el pedido (p. ej. Empaquetar)", "tareas": _grupo(tareas, None)})
+    grupos = [_vista_grupo(tareas, p, f"{p.cantidad} pzas · {p.descripcion}") for p in pedido.partidas.all()]
+    grupos.append(_vista_grupo(tareas, None, "Todo el pedido (p. ej. Empaquetar)"))
     return render(request, "designaciones/rutas_pedido/editar.html", {
         "pedido": pedido, "grupos": grupos,
         "operaciones": OperacionDetallada.objects.filter(activa=True, madre__activa=True).select_related("madre").order_by("madre__nombre", "nombre"),
@@ -153,9 +165,9 @@ def eliminar(request, pk):
             borradas = _quitar(request, tareas)
             MovimientoPedido.registrar(
                 pedido, MovimientoPedido.Accion.RUTA, nombre_de(request.user),
-                f"Ruta retirada: {borradas} tareas activas, incluidas {completas} con ✓. Deshacer disponible.",
+                f"Ruta retirada: {borradas} tareas activas, incluidas {completas} con ✓. Están en Borrados.",
             )
-            messages.warning(request, f"Se quitaron {borradas} tareas activas del pedido {pedido.numero}. Puedes deshacer durante 10 segundos.")
+            messages.warning(request, f"Se borraron {borradas} tareas activas del pedido {pedido.numero}: están en Borrados. Puedes deshacer durante 10 segundos.")
         return redirect("designaciones:hoy")
     return render(request, "designaciones/rutas_pedido/eliminar.html", {
         "pedido": pedido, "cantidad": cantidad, "completas": completas,

@@ -37,8 +37,15 @@
                     </button>
                 </li>
                 <li>
-                    <button type="button" class="dropdown-item d-flex align-items-center gap-2 text-danger" onclick="quitarMarcadas()">
-                        <i class="bi bi-trash"></i> Quitar de hoy
+                    <button type="button" class="dropdown-item d-flex align-items-center gap-2" onclick="pasarAManana()">
+                        <i class="bi bi-calendar-plus"></i>
+                        <span>Pasar a mañana<small class="d-block text-muted">sale de hoy sin borrarse</small></span>
+                    </button>
+                </li>
+                <li>
+                    <button type="button" class="dropdown-item d-flex align-items-center gap-2 text-danger" onclick="borrarMarcadas()">
+                        <i class="bi bi-trash"></i>
+                        <span>Borrar tareas<small class="d-block text-muted">van a Borrados</small></span>
                     </button>
                 </li>
                 <li><hr class="dropdown-divider"></li>
@@ -79,7 +86,7 @@
 
 {% if deshacer %}
 <div class="alert alert-secondary d-flex align-items-center justify-content-between gap-2 py-2" id="avisoDeshacer" data-segundos="{{ deshacer.segundos }}">
-    <span><i class="bi bi-trash"></i> Se quitaron {{ deshacer.cuantas }} tarea{{ deshacer.cuantas|pluralize }} de hoy.</span>
+    <span><i class="bi bi-trash"></i> Se borr{{ deshacer.cuantas|pluralize:"ó,aron" }} {{ deshacer.cuantas }} tarea{{ deshacer.cuantas|pluralize }}: está{{ deshacer.cuantas|pluralize:"n" }} en Borrados.</span>
     <form method="post" action="{% url 'designaciones:deshacer_quitar' %}" class="m-0">
         {% csrf_token %}
         <input type="hidden" name="orden" value="{{ orden }}">
@@ -141,6 +148,7 @@
                 {% csrf_token %}
                 <input type="hidden" name="orden" value="{{ orden }}">
                 <input type="hidden" name="quien" id="quienSeleccion" value="">
+                <input type="hidden" name="confirmar" value="">
             </form>
 
             <div class="table-responsive tabla-alta">
@@ -158,7 +166,7 @@
                             <th>Detalle <small class="d-block fw-normal text-muted">medida · tolerancia</small></th>
                             <th class="text-center">Cant</th>
                             <th class="text-center">Min</th>
-                            <th class="text-center">✓</th>
+                            <th class="text-center col-palomita">✓</th>
                             <th class="text-center">Hechas</th>
                             <th>Estado</th>
                             <th class="text-end"></th>
@@ -177,42 +185,110 @@
                 <span><i class="leyenda-caja caja-rojo"></i> rojo: falta escoger</span>
                 <span class="ms-auto" id="conteoVisible">{{ tareas|length }} tareas · {{ tarjetas.sin_asignar_tareas }} sin asignar</span>
             </div>
+
+            {% if manana %}
+            <details class="pasan-manana">
+                <summary>
+                    <i class="bi bi-calendar-plus"></i> {{ manana|length }} tarea{{ manana|length|pluralize }} pasa{{ manana|length|pluralize:"n" }} a mañana
+                    <small>· no cuenta{{ manana|length|pluralize:"n" }} hoy y regresa{{ manana|length|pluralize:"n" }} sola{{ manana|length|pluralize }} con «Nuevo día»</small>
+                </summary>
+                <form method="post" action="{% url 'designaciones:pasar_a_manana' %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="orden" value="{{ orden }}">
+                    <input type="hidden" name="regresar" value="1">
+                    <ul class="pasan-manana-lista">
+                        {% for t in manana %}
+                        <li>
+                            <label>
+                                {% if permisos.editar %}<input type="checkbox" class="form-check-input" name="item_ids" value="{{ t.pk }}" checked>{% endif %}
+                                <span><strong>{{ t.pedido.numero|default:"STOCK" }}</strong>{% if t.paso %} · paso {{ t.paso }}{% endif %} · {{ t.nombre_operacion }}
+                                    <small>· {{ t.quien.nombre|default:"sin asignar" }}{% if not t.sin_tiempo %} · {{ t.minutos }} min{% endif %}</small></span>
+                            </label>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                    {% if permisos.editar %}
+                    <button type="submit" class="btn-outline-inaher btn-sm"><i class="bi bi-arrow-counterclockwise"></i> Regresar a hoy las marcadas</button>
+                    {% endif %}
+                </form>
+            </details>
+            {% endif %}
         </div>
     </div>
 
+    {# Dos paneles con el mismo estilo, flotantes a la derecha (A6 y B4, decisión de Marcos 09-dic) #}
     <div class="designacion-side-col" id="panelCarga">
-        <div class="content-card sticky-top-card">
-            <div class="content-card-header d-flex justify-content-between align-items-start gap-2">
-                <div>
-                    <h2>Carga por persona</h2>
-                    <p>Min asignados · turno {{ turno }} min</p>
+        <div class="carga-paneles">
+            <section class="content-card carga-panel" data-panel-carga="asignada">
+                <div class="content-card-header d-flex justify-content-between align-items-start gap-2">
+                    <div>
+                        <h2>Carga por persona · Asignada</h2>
+                        <p>Min asignados · turno {{ turno }} min · lo que se reparte</p>
+                    </div>
+                    <button type="button" class="btn-close" data-cerrar-panel="asignada" aria-label="Ocultar carga asignada"></button>
                 </div>
-                <button type="button" class="btn-close" data-alternar-carga aria-controls="panelCarga" aria-label="Ocultar carga por persona"></button>
-            </div>
+                <div class="p-3">
+                    <div class="operarios-resumen-list" id="zonaCarga">
+                        {% include "designaciones/_carga.html" with vista="asignada" %}
+                    </div>
+                </div>
+            </section>
 
-            <div class="p-3">
-                <div class="operarios-resumen-list" id="zonaCarga">
-                    {% include "designaciones/_carga.html" %}
+            <section class="content-card carga-panel" data-panel-carga="avance">
+                <div class="content-card-header d-flex justify-content-between align-items-start gap-2">
+                    <div>
+                        <h2>Carga por persona · Avance</h2>
+                        <p>Min hechos = minutos estándar de lo palomeado · se llena solo</p>
+                    </div>
+                    <button type="button" class="btn-close" data-cerrar-panel="avance" aria-label="Ocultar avance por persona"></button>
                 </div>
-            </div>
+                <div class="p-3">
+                    <div class="operarios-resumen-list" id="zonaAvance">
+                        {% include "designaciones/_carga.html" with vista="avance" %}
+                    </div>
+                </div>
+            </section>
         </div>
     </div>
 
 </div>
 
 <script>
+// «Carga por persona» (junto a Columnas) muestra u oculta los dos paneles; la ✕ de cada uno lo oculta solo a él.
+// Si se ocultan los dos, la tabla usa todo el ancho. Se recuerda al volver.
 (() => {
     const grid = document.getElementById("designacionGrid");
-    const botones = document.querySelectorAll("[data-alternar-carga]");
-    const pintar = (oculta) => {
-        grid.classList.toggle("carga-oculta", oculta);
-        botones.forEach((b) => b.setAttribute("aria-expanded", String(!oculta)));
-        try { localStorage.setItem("carga-oculta", oculta ? "1" : ""); } catch { /* sin memoria */ }
+    const boton = document.querySelector("[data-alternar-carga]");
+    const paneles = Array.from(document.querySelectorAll("[data-panel-carga]"));
+    let ocultos = [];
+    try { ocultos = JSON.parse(localStorage.getItem("carga-paneles-ocultos")) || []; } catch { /* sin memoria */ }
+    if (!Array.isArray(ocultos)) ocultos = [];
+    const pintar = () => {
+        paneles.forEach((p) => { p.hidden = ocultos.includes(p.dataset.panelCarga); });
+        const todos = paneles.every((p) => p.hidden);
+        grid.classList.toggle("carga-oculta", todos);
+        if (boton) boton.setAttribute("aria-expanded", String(!todos));
+        try { localStorage.setItem("carga-paneles-ocultos", JSON.stringify(ocultos)); } catch { /* sin memoria */ }
     };
-    let oculta = false;
-    try { oculta = localStorage.getItem("carga-oculta") === "1"; } catch { /* sin memoria */ }
-    pintar(oculta);
-    botones.forEach((b) => b.addEventListener("click", () => pintar(!grid.classList.contains("carga-oculta"))));
+    try { if (localStorage.getItem("carga-oculta") === "1") ocultos = paneles.map((p) => p.dataset.panelCarga); } catch { /* sin memoria */ }
+    try { localStorage.removeItem("carga-oculta"); } catch { /* sin memoria */ }  // la memoria de antes (un solo panel)
+    pintar();
+    if (boton) boton.addEventListener("click", () => {
+        ocultos = grid.classList.contains("carga-oculta") ? [] : paneles.map((p) => p.dataset.panelCarga);
+        pintar();
+    });
+    document.querySelectorAll("[data-cerrar-panel]").forEach((x) => x.addEventListener("click", () => {
+        ocultos = [...new Set([...ocultos, x.dataset.cerrarPanel])];
+        pintar();
+    }));
+
+    // Los paneles enseñan a todas las personas sin barra interna (N3): si son más altos que la pantalla,
+    // el «top» negativo hace que bajen con la página hasta que se ve su final, y ahí se quedan pegados.
+    const zona = document.querySelector(".carga-paneles");
+    const acomodar = () => { zona.style.top = `${Math.min(20, window.innerHeight - zona.offsetHeight - 20)}px`; };
+    if ("ResizeObserver" in window) new ResizeObserver(acomodar).observe(zona);  // al ocultar un panel o cambiar la carga
+    window.addEventListener("resize", acomodar);
+    acomodar();
 })();
 </script>
 
@@ -294,6 +370,29 @@
     </div>
 </div>
 
+<!-- ================= MODAL: BORRAR MUCHAS TAREAS (más de 10 o de varios pedidos: escribir BORRAR, N4 09-dic) ================= -->
+<div class="modal fade" id="modalBorrar" tabindex="-1" aria-hidden="true" aria-labelledby="tituloBorrar">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border border-danger">
+            <div class="modal-header">
+                <h5 class="modal-title text-danger" id="tituloBorrar">Vas a borrar tareas</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-2"><strong id="resumenBorrar"></strong>
+                    <span id="consecuenciaBorrar"></span> Se van a Borrados, de donde se pueden restaurar.</p>
+                <label class="form-label" for="escribeBorrar">Para seguir, escribe <strong>BORRAR</strong>:</label>
+                <input type="text" class="form-control border-danger" id="escribeBorrar" placeholder="BORRAR"
+                       autocomplete="off" autocapitalize="characters" spellcheck="false">
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-outline-inaher" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-danger" id="btnBorrar" disabled>Borrar tareas</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <!-- ================= MODAL: ASIGNAR PERSONA ================= -->
 <div class="modal fade" id="modalAsignar" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-sm modal-dialog-centered">
@@ -350,7 +449,7 @@
                             <select id="pedidoRuta" class="form-select">
                                 <option value="">— elige el pedido —</option>
                                 {% for p in pedidos_ruta %}
-                                <option value="{{ p.pk }}">{{ p.numero }} · {{ p.descripcion|truncatechars:60 }}{% if p.tareas %} · ya tiene ruta{% endif %}</option>
+                                <option value="{{ p.pk }}">{{ p.numero }} · {{ p.descripcion|truncatechars:60 }}{% if p.tiene_ruta %} · ya tiene ruta{% endif %}</option>
                                 {% endfor %}
                             </select>
                             <small class="text-muted">Primero los que no tienen ruta cargada, por fecha de salida.</small>
@@ -403,6 +502,12 @@
                     <strong>{{ resumen_dia.sin_avance|length }}</strong>
                     <div>tareas sin avance<small>Se quedan igual para mañana, con su persona, máquina y detalle.</small></div>
                 </div>
+                {% if manana %}
+                <div class="nd-fila">
+                    <strong>{{ manana|length }}</strong>
+                    <div>tareas que pasaron a mañana<small>Regresan a la tabla del día nuevo.</small></div>
+                </div>
+                {% endif %}
                 <div class="nd-fila">
                     <strong>{{ resumen_dia.con_min_real|length }}</strong>
                     <div>tareas con Min real<small>El Min real capturado en Eficiencia se guarda con lo archivado.</small></div>
@@ -433,5 +538,7 @@
         data-url-check="{% url 'designaciones:toggle_hecho' 0 %}"
         data-url-actualizar="{% url 'designaciones:actualizar' %}"
         data-url-quitar="{% url 'designaciones:quitar_seleccionadas' %}"
+        data-borrar-sin-escribir="{{ borrar_sin_escribir }}"
+        data-url-manana="{% url 'designaciones:pasar_a_manana' %}"
         data-url-asignar="{% url 'designaciones:asignar_persona' %}"></script>
 {% endblock %}

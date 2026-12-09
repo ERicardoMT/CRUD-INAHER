@@ -289,7 +289,7 @@ def exportar_todo(request):
         hojas.hoja_operaciones(calculos.resumen_operaciones(desde, hasta, config), desde, hasta),
         *hojas.hojas_minutos(tareas_dia, f"día {dia:%d/%m/%Y} · turno {config.turno_minutos} min",
                              config.turno_minutos),
-        hojas.hoja_carga(datos["carga"], datos["capacidad_dia"]),
+        hojas.hoja_carga(datos["carga"], datos["capacidad_dia"], datos["sin_ruta"]),
         hojas.hoja_personas(datos["personas"], periodo),
         hojas.hoja_costos(datos["costos"], datos["hay_tarifas"]),
         hojas.hoja_faltan(datos["faltan"], datos["total_operaciones"]),

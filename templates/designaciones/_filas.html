@@ -25,8 +25,8 @@
     </td>
 </tr>
 {% for t in g.tareas %}
-<tr class="item-fila fila-tarjeta{% if t.hecho %} fila-hecha{% endif %}" data-id="{{ t.pk }}" data-grupo="{{ g.clave }}"
-    data-hecho="{{ t.hecho|yesno:'1,0' }}" data-buscar="{{ t.texto_busqueda }}">
+<tr class="item-fila fila-tarjeta{% if t.hecho %} fila-hecha{% endif %}" data-id="{{ t.pk }}" data-grupo="{{ g.clave }}" data-pedido="{{ t.pedido.numero|default:'' }}"
+    data-hecho="{{ t.hecho|yesno:'1,0' }}" data-buscar="{{ t.texto_busqueda }}"{% if t.estado_clave == "espera" %} data-espera="1"{% endif %}>
     <td class="text-center col-check">
         <input type="checkbox" name="item_ids" value="{{ t.pk }}" form="formSeleccion" class="item-select-check form-check-input" aria-label="Marcar tarea">
     </td>
@@ -92,7 +92,7 @@
         {% else %}<strong>{{ t.minutos }}</strong>{% if t.es_por_pedido %}<small class="d-block">por pedido</small>{% endif %}{% endif %}
     </td>
 
-    <td class="text-center celda-captura" data-label="✓">
+    <td class="text-center celda-captura col-palomita" data-label="✓">
         {% if permisos.palomear %}
         <input type="checkbox" class="form-check-input js-check" {% if t.hecho %}checked{% endif %} aria-label="Tarea terminada">
         {% elif t.hecho %}<span class="text-success fw-bold">✓</span>{% endif %}

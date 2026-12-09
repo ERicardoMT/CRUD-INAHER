@@ -67,7 +67,7 @@ def _fotos(envio):
         FotoEnvio.Tipo.COMPROBANTE: ("bi-person-vcard", "Comprobante", "Foto del comprobante de quien recoge"),
     }
     return [{"tipo": t, "icono": nombres[t][0], "corto": nombres[t][1], "largo": nombres[t][2],
-             "foto": tomadas.get(t)} for t in envio.fotos_requeridas]
+             "foto": tomadas.get(t), "opcional": t not in envio.fotos_requeridas} for t in envio.fotos_casillas]
 
 
 # ---------------------------------------------------------------- 1 · Por enviar hoy
@@ -96,10 +96,12 @@ def hoy(request):
          "vacio": "Todos los envíos de hoy tienen foto."},
     ]
     mostrar_pendientes, mostrar_salieron = listas[ver]
+    ya, despues = servicios.separar_por_salida(mostrar_pendientes)
     return render(request, "envios/hoy.html", {
         "hoy": timezone.localdate(),
         "cortes": servicios.horas_de_corte(),
         "pendientes": mostrar_pendientes,
+        "grupos": [g for g in [("Hoy y atrasados", ya), ("Los que siguen", despues)] if g[1]],
         "salieron": mostrar_salieron,
         "kpis": kpis,
         "ver": ver,
@@ -161,7 +163,7 @@ def ficha(request, pk):
 
     if request.method == "POST" and editable:
         error_foto = False
-        for t in envio.fotos_requeridas:
+        for t in envio.fotos_casillas:
             archivo = request.FILES.get(f"foto_{t}")
             if archivo:
                 try:
@@ -193,6 +195,8 @@ def ficha(request, pk):
                     hecho = "enviado" if envio.tipo == Envio.Tipo.FORANEO else "entregado"
                     messages.success(request, f"Pedido {pedido.numero} {hecho}.")
                     return redirect("envios:hoy")
+            elif not error_foto:
+                messages.success(request, "Guardado.")  # «Guardar sin enviar» y cada foto avisan (A11, 09-dic)
             return redirect("envios:ficha", pk=envio.pk)
 
     faltan_fotos = len(envio.fotos_faltan)

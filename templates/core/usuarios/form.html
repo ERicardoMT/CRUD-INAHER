@@ -20,7 +20,7 @@
         <div class="form-grid">
             {% include "pedidos/_campo.html" with field=form.username ayuda=form.username.help_text %}
             {% include "pedidos/_campo.html" with field=form.first_name %}
-            {% include "pedidos/_campo.html" with field=form.last_name nota="opcional" %}
+            {% include "pedidos/_campo.html" with field=form.last_name %}
             {% if form.password1 %}
                 {% include "pedidos/_campo.html" with field=form.password1 ayuda="Mínimo 8 caracteres; que no sea solo números ni muy común." %}
                 {% include "pedidos/_campo.html" with field=form.password2 %}

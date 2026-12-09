@@ -100,6 +100,19 @@ def pendientes_de_hoy(hoy=None):
     return filas
 
 
+def separar_por_salida(filas, hoy=None):
+    """
+    «Hoy y atrasados» (sale hoy, ya debía salir o no tiene fecha) y «Los que siguen»
+    (empacados o con envío empezado que salen después) (A11, 09-dic).
+    """
+    hoy = hoy or timezone.localdate()
+    ya, despues = [], []
+    for fila in filas:
+        salida = fila["pedido"].fecha_salida
+        (despues if salida and salida > hoy else ya).append(fila)
+    return ya, despues
+
+
 def salieron_hoy(hoy=None):
     """Entregas registradas hoy (desde Envíos o desde la ficha del pedido)."""
     hoy = hoy or timezone.localdate()

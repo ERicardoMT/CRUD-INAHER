@@ -6,7 +6,7 @@
     <p>Se quitarán <strong>{{ cantidad }} tarea{{ cantidad|pluralize }} activa{{ cantidad|pluralize }}</strong> de este pedido.</p>
     {% if completas %}<div class="alert alert-danger"><strong>Atención:</strong> {{ completas }} tarea{{ completas|pluralize }} ya tiene{{ completas|pluralize:"n" }} ✓. También se quitarán si confirmas.</div>{% endif %}
     {% if historicas %}<div class="alert alert-info">Las {{ historicas }} tareas históricas o cerradas se conservarán.</div>{% endif %}
-    <p>Para volver a cargarla, utiliza después «Cargar ruta de pedido». Podrás deshacer la eliminación durante 10 segundos en Designación diaria.</p>
+    <p>Las tareas van a <strong>Borrados</strong>, de donde se pueden restaurar. Para volver a cargarla, utiliza después «Cargar ruta de pedido». Podrás deshacer la eliminación durante 10 segundos en Designación diaria.</p>
     <form method="post" class="d-flex flex-wrap gap-2">
         {% csrf_token %}<input type="hidden" name="confirmar" value="SI">
         <button type="submit" class="btn-outline-danger-custom" {% if not cantidad %}disabled{% endif %}>Sí, eliminar {{ cantidad }} tareas</button>

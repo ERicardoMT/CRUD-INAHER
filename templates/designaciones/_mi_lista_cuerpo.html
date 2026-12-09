@@ -73,12 +73,19 @@
                 {% if t.notas_pedido or t.lleva_hechas and not revisando %}<i class="bi bi-chevron-down ml-flecha" aria-hidden="true"></i>{% endif %}
             </button>
             {% if not revisando %}
-            <button type="button" class="ml-check js-marcar" data-hecho="1" aria-label="Terminada: {{ t.titulo }}">
+            <button type="button" class="ml-check js-marcar{% if t.espera %} es-espera{% endif %}" data-hecho="1"{% if t.espera %} data-espera="1"{% endif %}
+                    aria-label="Terminada: {{ t.titulo }}{% if t.espera %} (espera el paso anterior){% endif %}">
                 <i class="bi bi-check-lg"></i>
             </button>
             {% endif %}
 
-            <div class="ml-abierta" id="det-{{ t.pk }}" hidden>
+            {# Se abre como hoja abajo de la pantalla: las demás tarjetas no se mueven (A7, 09-dic) #}
+            <div class="ml-abierta" id="det-{{ t.pk }}" role="dialog" aria-label="{{ t.titulo }}" hidden>
+                <div class="ml-hoja-titulo">
+                    <strong>{{ t.titulo }}</strong>
+                    <button type="button" class="ml-cerrar js-cerrar" aria-label="Cerrar"><i class="bi bi-x-lg"></i></button>
+                </div>
+                {% if t.subtitulo %}<span class="ml-detalle">{{ t.subtitulo }}</span>{% endif %}
                 {% if t.notas_pedido %}
                 <div class="ml-nota-pedido"><span>Notas del pedido</span><p>{{ t.notas_pedido|linebreaksbr }}</p></div>
                 {% endif %}

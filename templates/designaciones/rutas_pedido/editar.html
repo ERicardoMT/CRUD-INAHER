@@ -25,7 +25,7 @@
             <tbody>
             {% for tarea in grupo.tareas %}
                 <tr class="fila-tarjeta">
-                    <td data-label="Paso"><span class="badge-paso">{{ tarea.paso }}</span></td>
+                    <td data-label="Paso"><span class="badge-paso">{{ tarea.paso }}</span>{% if tarea.al_final %} <small class="text-muted text-nowrap">siempre al final</small>{% endif %}</td>
                     <td data-label="Operación madre">{{ tarea.operacion_madre.nombre }}</td>
                     <td data-label="Operación detallada">{{ tarea.operacion_detallada.nombre }}</td>
                     <td data-label="Estado">{% if tarea.hecho %}<span class="text-success fw-bold">✓ Completada</span>{% elif tarea.piezas_hechas %}<span class="text-warning">{{ tarea.piezas_hechas }} piezas hechas · protegida</span>{% else %}Pendiente{% endif %}</td>
@@ -65,7 +65,7 @@
         <form method="post" class="row g-2 align-items-end">
             {% csrf_token %}<input type="hidden" name="accion" value="agregar"><input type="hidden" name="partida_id" value="{{ grupo.partida.pk|default:'' }}">
             <div class="col-12 col-lg-2"><label class="form-label" for="posicion{{ forloop.counter }}">Insertar en paso</label>
-                <input id="posicion{{ forloop.counter }}" type="number" class="form-control" name="posicion" min="1" value="{{ grupo.tareas|length|add:1 }}" required>
+                <input id="posicion{{ forloop.counter }}" type="number" class="form-control" name="posicion" min="1" value="{{ grupo.siguiente }}" required>
             </div>
             <div class="col-12 col-lg-8"><label class="form-label" for="insertarop{{ forloop.counter }}">Operación detallada</label>
                 <select id="insertarop{{ forloop.counter }}" name="operacion_id" class="form-select" required>

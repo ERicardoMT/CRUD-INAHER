@@ -17,7 +17,7 @@ class UsuariosTests(TestCase):
         self.client.force_login(self.admin)
 
     def alta(self, **datos):
-        base = {"username": "ernesto", "first_name": "Ernesto", "rol": TRABAJADOR,
+        base = {"username": "ernesto", "first_name": "Ernesto", "last_name": "López", "rol": TRABAJADOR,
                 "password1": "Planta-2026-xyz", "password2": "Planta-2026-xyz"}
         return self.client.post(reverse("core:usuario_nuevo"), {**base, **datos})
 
@@ -51,12 +51,21 @@ class UsuariosTests(TestCase):
         self.assertEqual(noe.usuario.username, "noe")
         self.assertEqual(Operario.objects.filter(nombre__iexact="noe").count(), 1)
 
-    def test_nombre_de_persona_ocupado_pide_apellido(self):
+    def test_nombre_de_persona_ocupado_usa_el_apellido(self):
         self.alta()
-        self.alta(username="ernesto2")  # otra cuenta con la misma persona «Ernesto»
-        self.assertFalse(User.objects.filter(username="ernesto2").exists())
-        self.alta(username="ernesto2", last_name="Ruiz")
+        self.alta(username="ernesto2", last_name="Ruiz")  # «Ernesto» ya es de otra cuenta
         self.assertEqual(User.objects.get(username="ernesto2").operario.nombre, "Ernesto Ruiz")
+        self.alta(username="ernesto3", last_name="Ruiz")  # «Ernesto Ruiz» también
+        self.assertFalse(User.objects.filter(username="ernesto3").exists())
+
+    def test_nombre_y_apellido_obligatorios(self):
+        """A13 (09-dic): cada cuenta con nombre y apellido; la lista avisa de las que no los tienen."""
+        r = self.alta(last_name="")
+        self.assertEqual(r.status_code, 200)
+        self.assertFalse(User.objects.filter(username="ernesto").exists())
+        r = self.client.get(reverse("core:usuarios"))
+        self.assertContains(r, "1 cuenta sin nombre y apellido")  # «marcos» no los tiene
+        self.assertContains(r, "falta nombre y apellido")
 
     def test_personas_sin_cuenta_con_crear_usuario(self):
         vilchis = Operario.objects.create(nombre="Vilchis")
@@ -112,7 +121,7 @@ class UsuariosTests(TestCase):
         # Al apagarlo se le quita
         self.client.force_login(self.admin)
         self.client.post(reverse("core:usuario_editar", args=[ernesto.pk]), {
-            "username": "ernesto", "first_name": "Ernesto", "rol": TRABAJADOR, "puede_enviar": "on",
+            "username": "ernesto", "first_name": "Ernesto", "last_name": "López", "rol": TRABAJADOR, "puede_enviar": "on",
         })
         ernesto = User.objects.get(pk=ernesto.pk)  # sin la caché de permisos
         self.assertTrue(ernesto.has_perm("envios.puede_enviar"))
@@ -178,7 +187,7 @@ class UsuariosTests(TestCase):
         otro = User.objects.create_user("otro", password=CLAVE)
         asignar_rol(otro, CAPTURA)
         r = self.client.post(reverse("core:usuario_editar", args=[victor.pk]), {
-            "username": "victor", "first_name": "Víctor", "rol": CAPTURA,
+            "username": "victor", "first_name": "Víctor", "last_name": "Tapia", "rol": CAPTURA,
         })
         self.assertEqual(r.status_code, 200)  # no lo deja: es el único administrador
         self.assertEqual(rol_de(User.objects.get(pk=victor.pk)), ADMINISTRADOR)

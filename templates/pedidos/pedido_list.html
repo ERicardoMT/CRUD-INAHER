@@ -176,6 +176,7 @@
                     </td>
                     <td data-label="Estado">
                         <span class="status-badge {{ pedido.alerta_estado.clase }}">{{ pedido.alerta_estado.texto }}</span>
+                        {% if pedido.falta_ruta %}<span class="status-badge status-detenido" title="No tiene tareas vivas en Designación: carga su ruta">sin ruta</span>{% endif %}
                     </td>
                     <td data-label="Estatus">
                         <div class="celda-estatus">
@@ -257,7 +258,7 @@
         {% include "pedidos/_barra_avance.html" with pct=avance.pct %}
         {% if avance.sin_ruta %}
         <p class="avance-total-nota">
-            {{ avance.sin_ruta|join:" · " }} sin ruta cargada: no suma{{ avance.sin_ruta|length|pluralize:"n" }} minutos hasta que se cargue en Designación.
+            <span class="text-danger fw-semibold">{{ avance.sin_ruta|join:" · " }} sin ruta</span>: no suma{{ avance.sin_ruta|length|pluralize:"n" }} minutos hasta que se cargue en Designación.
         </p>
         {% endif %}
     </div>

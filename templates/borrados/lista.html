@@ -6,8 +6,8 @@
 <div class="page-heading">
     <div>
         <div class="eyebrow">ADMINISTRACIÓN / BORRADOS</div>
-        <h1>Pedidos borrados</h1>
-        <p>Al eliminar un pedido sale de todos lados: Pedidos, Designación diaria, Eficiencia, Archivo y Envíos. Aquí queda una copia para regresarlo tal como estaba o borrarlo para siempre.</p>
+        <h1>Borrados</h1>
+        <p>Al eliminar un pedido sale de todos lados: Pedidos, Designación diaria, Eficiencia, Archivo y Envíos. Las tareas que se borran en Designación también llegan aquí. Puedes regresarlos tal como estaban o borrarlos para siempre.</p>
     </div>
 </div>
 
@@ -17,7 +17,7 @@
         <table class="table-designacion tabla-pedidos align-middle" data-tabla="borrados">
             <thead>
                 <tr>
-                    <th>Borrado el</th><th># Pedido</th><th>Cliente</th><th>Descripción</th>
+                    <th>Borrado el</th><th>Qué</th><th># Pedido</th><th>Cliente</th><th>Descripción</th>
                     <th class="text-end">Tareas</th><th>Quién lo borró</th><th><span class="visually-hidden">Acciones</span></th>
                 </tr>
             </thead>
@@ -25,6 +25,7 @@
                 {% for b in borrados %}
                 <tr class="fila-pedido">
                     <td data-label="Borrado el" class="text-nowrap" data-orden="{{ b.borrado_en|date:'U' }}">{{ b.borrado_en|date:"d/m/y H:i" }}</td>
+                    <td data-label="Qué"><span class="status-badge {% if b.es_de_tareas %}status-neutral{% else %}status-detenido{% endif %}">{{ b.get_tipo_display }}</span></td>
                     <td data-label="# Pedido"><strong>{{ b.numero }}</strong></td>
                     <td data-label="Cliente">{{ b.cliente|default:"Sin cliente" }}</td>
                     <td data-label="Descripción">{{ b.descripcion|truncatechars:80 }}</td>
@@ -39,7 +40,7 @@
                                 <button type="submit" class="btn-outline-inaher btn-sm"><i class="bi bi-arrow-counterclockwise"></i> Restaurar</button>
                             </form>
                             <form method="post" action="{% url 'borrados:borrar' b.pk %}"
-                                  onsubmit="return confirm('¿Borrar para siempre el pedido #{{ b.numero|escapejs }}? Ya no se podrá regresar.');">
+                                  onsubmit="return confirm('¿Borrar para siempre {% if b.es_de_tareas %}las {{ b.tareas }} tarea(s) de{% else %}el pedido{% endif %} #{{ b.numero|escapejs }}? Ya no se podrá regresar.');">
                                 {% csrf_token %}
                                 <button type="submit" class="btn-outline-danger-custom btn-sm"><i class="bi bi-trash3"></i> Borrar para siempre</button>
                             </form>
@@ -50,12 +51,12 @@
             </tbody>
         </table>
     </div>
-    <p class="archivo-nota pt-3">Restaurar regresa el pedido con sus partidas, tareas (cada una al día en que estaba), entregas, pagos, adjuntos y envíos. Borrar para siempre también quita sus fotos y archivos.</p>
+    <p class="archivo-nota pt-3">Restaurar un pedido lo regresa con sus partidas, tareas (cada una al día en que estaba), entregas, pagos, adjuntos y envíos. Las tareas borradas regresan a Designación de HOY con su persona, máquina, detalle y avance. Borrar para siempre también quita sus fotos y archivos.</p>
     {% else %}
     <div class="empty-state">
         <i class="bi bi-trash3"></i>
-        <h3>No hay pedidos borrados</h3>
-        <p>Cuando elimines un pedido aparecerá aquí.</p>
+        <h3>No hay nada borrado</h3>
+        <p>Cuando elimines un pedido o borres tareas de Designación aparecerán aquí.</p>
     </div>
     {% endif %}
 </section>

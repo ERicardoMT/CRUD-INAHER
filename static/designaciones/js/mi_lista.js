@@ -40,6 +40,12 @@
         if (barra) barra.style.width = `${barra.dataset.avance}%`;
     }
 
+    // Fondo oscuro detrás de la hoja abierta. Va fuera de la lista: no se borra al volver a pintarla.
+    const fondo = document.createElement("div");
+    fondo.className = "ml-fondo";
+    fondo.hidden = true;
+    document.body.appendChild(fondo);
+
     function abrir(articulo, si) {
         const cuerpo = articulo.querySelector(".ml-tarea-cuerpo");
         const detalle = articulo.querySelector(".ml-abierta");
@@ -47,7 +53,14 @@
         articulo.classList.toggle("is-abierta", si);
         cuerpo.setAttribute("aria-expanded", si ? "true" : "false");
         detalle.hidden = !si;
+        fondo.hidden = !si;
         abierta = si ? articulo.dataset.id : null;
+    }
+
+    function cerrarTodas() {
+        app.querySelectorAll(".ml-tarea.is-abierta").forEach(function (a) { abrir(a, false); });
+        fondo.hidden = true;
+        abierta = null;
     }
 
     function enviar(direccion, datos) {
@@ -75,7 +88,7 @@
             medirEncabezado();
             pintarPiezas();
             const otra = abierta && app.querySelector(`.ml-tarea[data-id="${abierta}"]`);
-            if (otra) abrir(otra, true);
+            if (otra) abrir(otra, true); else cerrarTodas();   // ya terminada: se cierra su hoja
         });
     }
 
@@ -160,14 +173,18 @@
             return;
         }
 
+        if (e.target.closest(".js-cerrar")) { cerrarTodas(); return; }
+
         const marcar = e.target.closest(".js-marcar");
         if (marcar) {
             const id = marcar.closest("[data-id]").dataset.id;
+            // Avisa, no bloquea (A5, 09-dic). Designación usa el mismo texto.
+            if (marcar.dataset.espera && !window.confirm("El paso anterior no está terminado. ¿Seguro que quieres palomear esta tarea?")) return;
             marcar.disabled = true;
             window.clearTimeout(relojes[id]);   // la ✓ pone todas las piezas: lo anotado ya no hace falta
             delete relojes[id];
             delete pendientes[id];
-            if (id === abierta) abierta = null;
+            if (id === abierta) cerrarTodas();
             enFila(function () { return enviar(url(CFG.urlMarcar, id), { hecho: marcar.dataset.hecho }); })
                 .then(function () {
                     if (marcar.dataset.hecho === "1") aviso("Tarea terminada. Puedes deshacerla en «Ya terminadas».");
@@ -193,10 +210,13 @@
         if (cuerpo) {
             const articulo = cuerpo.closest(".ml-tarea");
             const yaAbierta = articulo.classList.contains("is-abierta");
-            app.querySelectorAll(".ml-tarea.is-abierta").forEach(function (a) { abrir(a, false); });  // solo una a la vez
-            abrir(articulo, !yaAbierta);
+            cerrarTodas();  // solo una a la vez
+            if (!yaAbierta) abrir(articulo, true);
         }
     });
+
+    fondo.addEventListener("click", cerrarTodas);
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && abierta) cerrarTodas(); });
 
     document.addEventListener("visibilitychange", function () {
         if (document.hidden) mandarYa();

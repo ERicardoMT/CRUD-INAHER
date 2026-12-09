@@ -81,6 +81,30 @@ class RutasCargadasTests(TestCase):
         empaque.refresh_from_db()
         self.assertEqual(empaque.paso, 4)
 
+    def test_empaquetar_aparte_y_agregar_tarea_propone_el_paso_siguiente(self):
+        """S11 (09-dic): Empaquetar no se numera con su grupo; Agregar tarea propone y no deja pasar del paso que sigue."""
+        madre = OperacionMadre.objects.create(nombre="Empaquetar")
+        chico = OperacionDetallada.objects.create(madre=madre, nombre="Empaquetar pedido chico")
+        empaque = ItemDesignacion.objects.create(designacion=self.dia, pedido=self.pedido, paso=4, cantidad=2,
+                                                 operacion_madre=madre, operacion_detallada=chico)
+        pagina = self.client.get(self.url)
+        self.assertContains(pagina, "siempre al final")
+        self.assertEqual(pagina.context["grupos"][-1]["siguiente"], 1)
+
+        info = self.client.get(reverse("designaciones:api_pedido_info"), {"pedido_id": self.pedido.pk}).json()
+        self.assertEqual((info["paso"], info["partidas"][0]["paso"]), (4, 4))
+
+        self.client.post(reverse("designaciones:agregar_item"), {
+            "pedido": self.pedido.pk, "partida": self.partida.pk, "paso": 9, "cantidad": 2,
+            "operacion_madre": self.madre.pk, "operacion_detallada": self.op_nueva.pk,
+        })
+        self.assertEqual(ItemDesignacion.objects.get(operacion_detallada=self.op_nueva).paso, 4)
+        empaque.refresh_from_db()
+        self.assertEqual(empaque.paso, 5)
+
+        self.client.post(self.url, {"accion": "quitar", "tarea_id": empaque.pk})
+        self.assertEqual(self.pasos(), [1, 2, 3, 4])
+
     def test_protege_completados_y_avance(self):
         self.items[1].poner_check(True, "Marcos")
         antes = list(ItemDesignacion.objects.filter(pedido=self.pedido).values_list("pk", "paso", "hecho", "operacion_detallada_id"))

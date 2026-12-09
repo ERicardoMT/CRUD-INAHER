@@ -565,3 +565,39 @@ class PedidoFichaPaginaTests(PruebaConSesion):
             html=True,
         )
         self.assertNotContains(respuesta, "data-pedido-url")
+
+class RegistrarPedidoTests(PruebaConSesion):
+    """A10 + S3 (09-dic): cursor en Número, salida sugerida, Tab sin «Quitar partida» y «Guardar y cargar ruta»."""
+
+    def datos(self, **extra):
+        hoy = timezone.localdate()
+        return {
+            "numero": "5300", "fecha_captura": hoy.isoformat(),
+            "fecha_salida": (hoy + timedelta(days=7)).isoformat(), "estado": Pedido.Estado.EN_ESPERA,
+            "partidas-TOTAL_FORMS": "1", "partidas-INITIAL_FORMS": "0",
+            "partidas-MIN_NUM_FORMS": "1", "partidas-MAX_NUM_FORMS": "1000",
+            "partidas-0-cantidad": "4", "partidas-0-descripcion": "REBO 400", **extra,
+        }
+
+    def test_formulario_listo_para_capturar(self):
+        hoy = timezone.localdate()
+        Pedido.objects.create(numero="5299", fecha_captura=hoy - timedelta(days=30), fecha_salida=hoy - timedelta(days=16))
+        pagina = self.client.get(reverse("pedidos:crear"))
+        form = pagina.context["form"]
+        self.assertIn("autofocus", form.fields["numero"].widget.attrs)
+        sugerida = form.initial["fecha_salida"]  # lo que tardó el último pedido: 14 días, en día hábil
+        self.assertGreaterEqual(sugerida, hoy + timedelta(days=14))
+        self.assertLess(sugerida.weekday(), 5)
+        self.assertContains(pagina, "sugerida · cámbiala si hace falta")
+        self.assertContains(pagina, 'tabindex="-1"')
+        self.assertNotContains(pagina, "Guardar y cargar ruta")  # sin permiso de cargar rutas
+
+    def test_guardar_y_cargar_ruta(self):
+        self.usuario.user_permissions.add(Permission.objects.get(codename="editar_designacion"))
+        self.assertContains(self.client.get(reverse("pedidos:crear")), "Guardar y cargar ruta")
+        respuesta = self.client.post(reverse("pedidos:crear"), self.datos(despues="ruta"))
+        pedido = Pedido.objects.get(numero="5300")
+        self.assertRedirects(respuesta, f"{reverse('designaciones:hoy')}?ruta={pedido.pk}", fetch_redirect_response=False)
+        # Guardar normal sigue regresando a Pedidos
+        respuesta = self.client.post(reverse("pedidos:crear"), self.datos(numero="5301"))
+        self.assertRedirects(respuesta, reverse("pedidos:lista"), fetch_redirect_response=False)

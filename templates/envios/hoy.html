@@ -37,7 +37,10 @@
         {% else %}Toca un cuadro de arriba para filtrar. Toca un pedido y elige si es foráneo o local.{% endif %}
     </p>
 
-    {% for f in pendientes %}
+    {# Separados por fecha de salida: lo de hoy y lo atrasado primero (A11, 09-dic) #}
+    {% for titulo, filas in grupos %}
+    <h2 class="px-card-titulo px-seccion">{{ titulo }} · {{ filas|length }}</h2>
+    {% for f in filas %}
     {% with p=f.pedido e=f.envio %}
     <a class="px-card" href="{% if e %}{% url 'envios:ficha' e.pk %}{% else %}{% url 'envios:elegir' p.pk %}{% endif %}"
        {% if not e %}data-elegir-tipo="{% url 'envios:tipo' p.pk %}" data-titulo="#{{ p.numero }} · {{ p.cliente.nombre|default:'Sin cliente' }}"{% endif %}>
@@ -54,11 +57,13 @@
             {% if f.fotos_faltan %}<span class="px-mini px-rojo fw-bold"><i class="bi bi-camera"></i> {% if e and e.fotos.all %}Faltan {{ f.fotos_faltan }}{% else %}Sin foto{% endif %}</span>
             {% else %}<span class="px-mini px-verde fw-bold"><i class="bi bi-camera"></i> {{ e.fotos.all|length }} fotos</span>{% endif %}
         </div>
-        <div class="px-mini" style="margin-top:6px">{{ f.empaque.texto }}{% if p.fecha_salida and p.fecha_salida < hoy %} · <span class="px-rojo">debía salir {{ p.fecha_salida|date:"d/m" }}</span>{% endif %}</div>
+        <div class="px-mini" style="margin-top:6px">{{ f.empaque.texto }}{% if p.fecha_salida and p.fecha_salida < hoy %} · <span class="px-rojo">debía salir {{ p.fecha_salida|date:"d/m" }}</span>{% elif p.fecha_salida and p.fecha_salida > hoy %} · sale {{ p.fecha_salida|date:"D d/m"|lower }}{% endif %}</div>
     </a>
     {% endwith %}
     {% endfor %}
+    {% endfor %}
 
+    {% if salieron and grupos %}<h2 class="px-card-titulo px-seccion">Ya salieron hoy · {{ salieron|length }}</h2>{% endif %}
     {% for f in salieron %}
     {% with p=f.entrega.pedido %}
     <a class="px-card" href="{% url 'envios:ver_entrega' f.entrega.pk %}">

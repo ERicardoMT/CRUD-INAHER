@@ -7,6 +7,7 @@
     <button
         type="button"
         class="btn-action-icon text-danger js-quitar-partida"
+        tabindex="-1"{# Tab pasa de Descripción a la siguiente captura (A10, 09-dic) #}
         title="{% if f.tiene_avance %}No se puede eliminar una partida con tareas completadas{% else %}Quitar partida{% endif %}"
         aria-label="Quitar partida"
         {% if f.tiene_avance %}disabled{% endif %}

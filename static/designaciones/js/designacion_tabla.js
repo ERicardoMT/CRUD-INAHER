@@ -50,10 +50,11 @@
     function aplicarFragmentos(datos, foco) {
         const cuerpo = document.getElementById("tablaItemsBody");
         if (datos.tabla !== undefined && cuerpo) actualizarFilas(cuerpo, datos.tabla);
-        const tarjetas = document.getElementById("zonaTarjetas");
-        if (datos.tarjetas !== undefined && tarjetas) tarjetas.innerHTML = datos.tarjetas;
-        const carga = document.getElementById("zonaCarga");
-        if (datos.carga !== undefined && carga) carga.innerHTML = datos.carga;
+        // Tarjetas y los dos paneles de carga (Asignada y Avance) se reemplazan enteros
+        Object.entries({ tarjetas: "zonaTarjetas", carga: "zonaCarga", avance: "zonaAvance" }).forEach(function ([clave, id]) {
+            const zona = document.getElementById(id);
+            if (datos[clave] !== undefined && zona) zona.innerHTML = datos[clave];
+        });
         filtrar();
         if (foco) {
             const fila = document.querySelector(`tr[data-id="${foco.id}"]`);
@@ -100,8 +101,15 @@
             .catch(function () { control.disabled = false; mostrarError(control); });
     }
 
+    // Avisa, no bloquea (A5, 09-dic). Mi lista usa el mismo texto.
+    const AVISO_ESPERA = "El paso anterior no está terminado. ¿Seguro que quieres palomear esta tarea?";
+
     function palomear(control) {
         const fila = control.closest("tr[data-id]");
+        if (control.checked && fila.dataset.espera === "1" && !window.confirm(AVISO_ESPERA)) {
+            control.checked = false;
+            return;
+        }
         control.disabled = true;
         post(url(CFG.urlCheck, fila.dataset.id), {})
             .then(function (datos) {
@@ -237,17 +245,65 @@
         form.submit();
     }
 
-    window.quitarMarcadas = function () {
+    function hayMarcadas() {
         const n = marcadas().length;
-        if (!n) { window.alert("Marca al menos una tarea con la casilla de la izquierda."); return; }
-        if (window.confirm(`¿Quitar ${n} tarea(s) de hoy? Se borran (no van al Archivo). Tendrás 10 segundos para deshacer.`)) {
-            enviarSeleccion(CFG.urlQuitar);
+        if (!n) window.alert("Marca al menos una tarea con la casilla de la izquierda.");
+        return n;
+    }
+
+    // Borrar tareas: de 1 a 10 de un solo pedido, el aviso de siempre; más, o de varios pedidos,
+    // una ventana que dice cuántas y de cuántos pedidos y pide escribir BORRAR (N4, 09-dic).
+    const modalBorrar = document.getElementById("modalBorrar");
+    const escribeBorrar = document.getElementById("escribeBorrar");
+    const btnBorrar = document.getElementById("btnBorrar");
+    const escribioBorrar = function () { return escribeBorrar.value.trim().toUpperCase() === "BORRAR"; };
+    if (modalBorrar) {
+        escribeBorrar.addEventListener("input", function () { btnBorrar.disabled = !escribioBorrar(); });
+        escribeBorrar.addEventListener("keydown", function (e) {
+            if (e.key !== "Enter") return;
+            e.preventDefault();
+            if (escribioBorrar()) btnBorrar.click();
+        });
+        btnBorrar.addEventListener("click", function () {
+            if (escribioBorrar()) enviarSeleccion(CFG.urlQuitar, { confirmar: "BORRAR" });
+        });
+        modalBorrar.addEventListener("shown.bs.modal", function () { escribeBorrar.focus(); });
+    }
+
+    function plural(n, palabra) { return `${n} ${palabra}${n === 1 ? "" : "s"}`; }
+
+    window.borrarMarcadas = function () {
+        const filas = marcadas().map(function (cb) { return cb.closest("tr"); });
+        if (!hayMarcadas()) return;
+        const n = filas.length;
+        const numeros = new Set(filas.map(function (tr) { return tr.dataset.pedido || "STOCK"; }));
+        if (!modalBorrar || (n <= Number(CFG.borrarSinEscribir || 10) && numeros.size <= 1)) {
+            if (window.confirm(`¿Borrar ${plural(n, "tarea")}? Se van a Borrados, de donde se pueden restaurar. Aquí tendrás 10 segundos para deshacer.`)) {
+                enviarSeleccion(CFG.urlQuitar);
+            }
+            return;
         }
+        const conStock = numeros.delete("STOCK");
+        const todas = n === document.querySelectorAll("#tablaItemsBody tr[data-id]").length;
+        document.getElementById("tituloBorrar").textContent = todas ? "Vas a borrar TODO el pizarrón" : `Vas a borrar ${plural(n, "tarea")}`;
+        document.getElementById("resumenBorrar").textContent =
+            `${plural(n, "tarea")} de ${plural(numeros.size, "pedido")}${conStock ? " y de Stock" : ""}.`;
+        document.getElementById("consecuenciaBorrar").textContent = todas
+            ? "Los pedidos se quedan sin ruta y la planta sin lista de trabajo."
+            : "Esos pedidos se quedan sin esas tareas en su ruta.";
+        btnBorrar.textContent = `Borrar ${plural(n, "tarea")}`;
+        escribeBorrar.value = "";
+        btnBorrar.disabled = true;
+        bootstrap.Modal.getOrCreateInstance(modalBorrar).show();
+    };
+
+    window.pasarAManana = function () {
+        if (hayMarcadas()) enviarSeleccion(CFG.urlManana);
     };
 
     window.abrirAsignar = function () {
-        const n = marcadas().length;
-        if (!n) { window.alert("Marca al menos una tarea con la casilla de la izquierda."); return; }
+        const n = hayMarcadas();
+        if (!n) return;
         document.getElementById("cuantasAsignar").textContent = n;
         bootstrap.Modal.getOrCreateInstance(document.getElementById("modalAsignar")).show();
     };

@@ -9,14 +9,14 @@ def hoja_tareas(tareas, dia):
         "titulo": "Tareas del día",
         "subtitulo": f"día {dia:%d/%m/%Y}",
         "encabezados": ["Fecha", "Quién", "# P", "Paso", "Operación madre", "Operación detallada", "Máquina",
-                        "Cant", "Min est", "Min real", "Efic %", "Pzas/hora", "✓"],
+                        "Cant", "Min est", "Min est exactos", "Min real", "Efic %", "Pzas/hora", "✓"],
         "filas": [
             [dia, t.quien.nombre if t.quien_id else "sin asignar", t.pedido.numero if t.pedido else "stock", t.paso, t.operacion_madre.nombre,
-             t.operacion_detallada.nombre, t.maquina.nombre if t.maquina else "", t.cantidad, t.minutos,
+             t.nombre_operacion, t.maquina.nombre if t.maquina else "", t.cantidad, t.minutos, t.min_estandar,
              t.min_real, t.eficiencia, t.pzas_hora, "✓" if t.hecho else ""]
             for t in tareas
         ],
-        "anchos": [11, 14, 10, 6, 26, 36, 22, 7, 9, 9, 8, 10, 5],
+        "anchos": [11, 14, 10, 6, 26, 36, 22, 7, 9, 13, 9, 8, 10, 5],
         "columnas_fecha": (0,),
     }
 
@@ -56,10 +56,13 @@ def hojas_minutos(tareas, subtitulo, turno, prefijo="Minutos", por_piezas=False)
     return hojas
 
 
-def hoja_carga(carga, capacidad_dia):
+def hoja_carga(carga, capacidad_dia, sin_ruta=()):
+    avisar = " · pedidos sin ruta (no suman): " + ", ".join(
+        f"{p.numero} sale {p.fecha_salida:%d/%m}" if p.fecha_salida else f"{p.numero} sin fecha" for p in sin_ruta
+    ) if sin_ruta else ""
     return {
         "titulo": "Carga de la semana",
-        "subtitulo": f"capacidad {capacidad_dia:,} min por día hábil",
+        "subtitulo": f"capacidad {capacidad_dia:,} min por día hábil{avisar}",
         "encabezados": ["Sale", "Pedidos", "Min pendientes", "Min acumulados", "Capacidad acumulada", "¿Cabe?"],
         "filas": [[r["sale"], r["pedidos"], r["pendientes"], r["acumulados"], r["capacidad"], r["cabe"]] for r in carga],
         "anchos": [14, 9, 14, 15, 18, 24],

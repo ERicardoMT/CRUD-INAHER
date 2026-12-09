@@ -29,7 +29,7 @@ from .forms import EntregaForm, PartidaFormSet, PedidoForm, mensaje_numero_ocupa
 from .models import Cliente, Entrega, EntregaPartida, MovimientoPedido, Pedido, porcentaje, texto_seguro, AdjuntoPedido
 from django.contrib.auth.decorators import permission_required
 from core.paginas import con_parametros, paginar
-from core.roles import ADMIN_RUTAS, puede
+from core.roles import ADMIN_RUTAS, EDITAR, puede
 
 
 # Tarjetas de arriba del listado: al hacer clic filtran la tabla.
@@ -96,6 +96,7 @@ def listado_pedidos(request):
     pedidos = list(
         base
         .con_minutos()
+        .con_ruta()
         .select_related("cliente")
         .prefetch_related("partidas", "entregas")
     )
@@ -182,7 +183,7 @@ class PedidoListView(ListView):
                 "horas_total": minutos_a_horas(min_total),
                 "horas_restante": minutos_a_horas(min_restante),
                 "pct": porcentaje(min_total - min_restante, min_total),
-                "sin_ruta": [p.numero for p in pedidos if not p.min_total],
+                "sin_ruta": [p.numero for p in pedidos if p.falta_ruta],
             },
         })
         return context
@@ -351,6 +352,10 @@ class PedidoFormMixin:
         datos = self.request.POST if self.request.method == "POST" else None
         return PartidaFormSet(datos, instance=self.object, prefix="partidas")
 
+    def ofrece_ruta(self):
+        """«Guardar y cargar ruta» al registrar, para quien puede cargar rutas (A10/P1, 09-dic)."""
+        return self.object is None and puede(self.request.user, EDITAR)
+
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         partidas = kwargs.get("partidas") or self.get_partidas()
@@ -369,25 +374,32 @@ class PedidoFormMixin:
             "errores": errores,
             "clientes": Cliente.objects.values_list("nombre", flat=True),
             "modelos": modelos_catalogo(),
+            "ofrece_ruta": self.ofrece_ruta(),
         })
         return context
 
     def form_valid(self, form):
         es_nuevo = self.object is None
+        cargar_ruta = self.request.POST.get("despues") == "ruta" and self.ofrece_ruta()
         partidas = self.get_partidas()
         if not partidas.is_valid():
             return self.render_to_response(self.get_context_data(form=form, partidas=partidas))
 
+        cantidad_antes = 0 if es_nuevo else self.object.cantidad
         with transaction.atomic():
             self.object = form.save()
             partidas.instance = self.object
             partidas.save()
-            self.object.actualizar_resumen()
+            reabiertas = self.object.actualizar_resumen()
             if "estado" in form.changed_data:
                 self.object.establecer_estado(self.object.estado)
+            elif reabiertas:
+                self.object.sincronizar_estatus()  # un TERMINADO regresa a EN PROCESO
             self.object.sincronizar_detenido()
             cambios = [str(form.fields[c].label or c) for c in form.changed_data]
             cambios += ["partidas"] if partidas.has_changed() else []
+            if not es_nuevo and cantidad_antes != self.object.cantidad:
+                cambios.append(f"Cant {cantidad_antes} → {self.object.cantidad}")  # el antes y el después (A4)
             if es_nuevo or cambios:
                 MovimientoPedido.registrar(
                     self.object, MovimientoPedido.Accion.CAPTURADO if es_nuevo else MovimientoPedido.Accion.EDITADO,
@@ -395,6 +407,14 @@ class PedidoFormMixin:
                 )
 
         messages.success(self.request, f"Pedido {self.object.numero} guardado.")
+        if reabiertas:
+            messages.warning(
+                self.request,
+                f"Subió la cantidad ({cantidad_antes} → {self.object.cantidad}): {reabiertas} tarea(s) que ya tenían ✓ "
+                "regresaron a «En proceso» en Designación con las piezas que llevaban.",
+            )
+        if cargar_ruta:  # Designación abre «Cargar ruta» con este pedido ya elegido
+            return redirect(f"{reverse('designaciones:hoy')}?ruta={self.object.pk}")
         return redirect(self.get_success_url())
 
 
@@ -403,6 +423,7 @@ class PedidoCreateView(PedidoFormMixin, CreateView):
         "titulo": "Registrar pedido",
         "subtitulo": "Ingresa la información del pedido.",
         "texto_boton": "Guardar pedido",
+        "nota_salida": "sugerida · cámbiala si hace falta",
     }
 
 

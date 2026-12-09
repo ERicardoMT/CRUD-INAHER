@@ -77,6 +77,10 @@ def tareas_reales():
     return ItemDesignacion.objects.filter(Q_REAL)
 
 
+# Min estándar de la tarea sin redondear (A8, 09-dic); las de antes de guardarlo usan su Min de siempre
+MIN_ESTANDAR = Coalesce("min_exactos", F("minutos"), output_field=DecimalField(max_digits=12, decimal_places=4))
+
+
 def tareas_del_dia(dia, filtros=None):
     """Las tareas de Designación diaria de ese día, tal cual (incluye jornadas ya archivadas)."""
     tareas = (
@@ -92,14 +96,19 @@ def eficiencia_de(tareas):
     """Min estándar ÷ min real, solo sobre las tareas medidas que tienen estándar."""
     validas = [t for t in tareas if t.eficiencia is not None]
     real = sum(t.min_real for t in validas)
-    return (round(sum(t.minutos for t in validas) * 100 / real) if real else None), len(validas)
+    return (round(sum(t.min_estandar for t in validas) * 100 / real) if real else None), len(validas)
 
 
 def tarjetas_dia(tareas, fuera, url_fuera):
     medidas = sum(1 for t in tareas if t.min_real)
     pct, validas = eficiencia_de(tareas)
+    # «18 tareas del día · 11 en Designación · 7 ya cerradas» (B7, 09-dic): cuadra con lo que enseña Designación
+    cerradas = sum(1 for t in tareas if t.fecha_cierre)
+    manana = sum(1 for t in tareas if not t.fecha_cierre and t.para_manana)
+    texto = f"{len(tareas) - cerradas - manana} en Designación · {cerradas} ya cerrada{'' if cerradas == 1 else 's'}"
     return [
-        {"titulo": "Tareas del día", "valor": len(tareas), "texto": "de Designación",
+        {"titulo": "Tareas del día", "valor": len(tareas),
+         "texto": texto + (f" · {manana} pasan a mañana" if manana else ""),
          "tono": "blue", "icono": "bi-list-check", "activo": True},
         {"titulo": "Con tiempo real", "valor": medidas, "texto": "medidas este día",
          "tono": "gray", "icono": "bi-stopwatch"},
@@ -130,7 +139,7 @@ def resumen_operaciones(desde, hasta, config, operacion_id=None):
             "operacion_detallada", "operacion_detallada__nombre",
             "operacion_detallada__madre__nombre", "operacion_detallada__minutos_estandar",
         )
-        .annotate(medidas=Count("pk"), real_total=Sum("min_real"), piezas=Sum("cantidad"), estandar_total=Sum("minutos"))
+        .annotate(medidas=Count("pk"), real_total=Sum("min_real"), piezas=Sum("cantidad"), estandar_total=Sum(MIN_ESTANDAR))
         .order_by("operacion_detallada__madre__nombre", "operacion_detallada__nombre")
     )
     operaciones = OperacionDetallada.objects.select_related("madre", "tiempo_fijo").prefetch_related("escalones").in_bulk(
@@ -307,9 +316,9 @@ def carga_semana(hoy, config, calendario):
 def eficiencia_por_persona(desde, hasta):
     """Un renglón por operador activo: tareas del periodo con minuto real y con estándar."""
     sumas = {
-        f["quien"]: f for f in tareas_reales().filter(
-            designacion__fecha__range=(desde, hasta), min_real__isnull=False, minutos__gt=0,
-        ).values("quien").annotate(tareas=Count("pk"), estandar=Sum("minutos"), real=Sum("min_real"))
+        f["quien"]: f for f in tareas_reales().filter(designacion__fecha__range=(desde, hasta), min_real__isnull=False)
+        .alias(estandar_tarea=MIN_ESTANDAR).filter(estandar_tarea__gt=0)
+        .values("quien").annotate(tareas=Count("pk"), estandar=Sum(MIN_ESTANDAR), real=Sum("min_real"))
     }
     filas = []
     for operario in Operario.objects.filter(activo=True).order_by("orden", "nombre"):
@@ -406,6 +415,8 @@ def datos_direccion(hoy, desde, hasta, config):
     return {
         "carga": carga,
         "capacidad_dia": capacidad_dia,
+        # No suman en la carga hasta que se cargue su ruta: se avisan arriba en rojo (A3, 09-dic)
+        "sin_ruta": list(Pedido.objects.sin_ruta().order_by(F("fecha_salida").asc(nulls_last=True), "numero")),
         "personas": eficiencia_por_persona(desde, hasta),
         "costos": costos,
         "hay_tarifas": hay_tarifas,

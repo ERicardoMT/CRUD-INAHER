@@ -1,8 +1,9 @@
 from django.core.exceptions import ValidationError
 from django.core.validators import FileExtensionValidator, MinValueValidator, RegexValidator
 from decimal import Decimal
+from django.apps import apps
 from django.db import models
-from django.db.models import Q, Sum
+from django.db.models import Exists, OuterRef, Q, Sum
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 from urllib.parse import quote
@@ -18,6 +19,14 @@ Q_ITEM_VIGENTE = Q(hecho=True) | Q(designacion__cerrada=False)
 Q_ITEM_VIGENTE_REL = Q(items_designacion__hecho=True) | Q(items_designacion__designacion__cerrada=False)
 Q_ITEM_PENDIENTE_REL = Q(items_designacion__hecho=False, items_designacion__designacion__cerrada=False)
 Q_ITEM_PENDIENTE = Q(hecho=False, designacion__cerrada=False)
+
+# Tarea viva = sigue en Designación: jornada abierta, sin cerrar en Nuevo día y sin archivar con el pedido.
+# Designación la usa como reglas.Q_ACTIVA; aquí, con prefijo, para preguntar desde el pedido.
+CAMPOS_TAREA_VIVA = {"designacion__cerrada": False, "fecha_cierre__isnull": True, "cerrada_al_archivar": False}
+
+
+def q_tarea_viva(prefijo=""):
+    return Q(**{prefijo + campo: valor for campo, valor in CAMPOS_TAREA_VIVA.items()})
 
 
 def porcentaje(parte, total):
@@ -123,6 +132,15 @@ class PedidoQuerySet(models.QuerySet):
             min_total=Coalesce(Sum("items_designacion__minutos", filter=Q_ITEM_VIGENTE_REL), 0),
             min_restante=Coalesce(Sum("items_designacion__min_restantes", filter=Q_ITEM_PENDIENTE_REL), 0),
         )
+
+    def con_ruta(self):
+        """tiene_ruta: al menos una tarea viva en Designación. Si se borran todas, se le quita la marca (A1, 09-dic)."""
+        tarea = apps.get_model("designaciones", "ItemDesignacion")  # designaciones importa pedidos
+        return self.annotate(tiene_ruta=Exists(tarea.objects.filter(q_tarea_viva(), pedido=OuterRef("pk"))))
+
+    def sin_ruta(self):
+        """Los que se trabajan en planta y no tienen ni una tarea viva: en rojo «sin ruta»."""
+        return self.carga_planta().con_ruta().filter(tiene_ruta=False)
 
     def entregados_cobrables(self):
         """Entregados que cuentan para cobranza (los "No se terminó" no cuentan)."""
@@ -343,6 +361,11 @@ class Pedido(models.Model):
         return self.estado in self.ESTADOS_CERRADOS
 
     @property
+    def falta_ruta(self):
+        """Se trabaja en planta y no tiene tareas vivas (requiere .con_ruta()). Archivados y cerrados no cuentan."""
+        return getattr(self, "tiene_ruta", True) is False and not self.archivado and not self.esta_cerrado
+
+    @property
     def estatus_clase(self):
         return self.ESTATUS_CLASE.get(self.estado, "status-waiting")
 
@@ -418,7 +441,7 @@ class Pedido(models.Model):
         return resultado
 
     def actualizar_resumen(self):
-        """Recalcula cantidad y descripción a partir de las partidas."""
+        """Recalcula cantidad y descripción a partir de las partidas. Regresa cuántas tareas perdieron su ✓."""
         partidas = list(self.partidas.all())
         self.cantidad = sum(p.cantidad for p in partidas)
         if len(partidas) == 1:
@@ -427,22 +450,30 @@ class Pedido(models.Model):
             self.descripcion = " y ".join(f"{p.cantidad} {p.descripcion}" for p in partidas)
         self.save(update_fields=["cantidad", "descripcion", "fecha_actualizacion"])
         self.actualizar_busqueda()
-        self.sincronizar_cantidades_tareas()
+        return self.sincronizar_cantidades_tareas()
 
     def sincronizar_cantidades_tareas(self):
         """
         Designación, regla 1: la Cant de cada tarea activa sigue a su partida
         (Empaquetar y demás tareas de todo el pedido: el total), salvo que se haya cambiado a mano.
+        Si sube y la tarea ya tenía ✓, se le quita: queda en proceso con lo que llevaba, «4 de 5» (A4, 09-dic).
+        Regresa cuántas ✓ se quitaron.
         """
         cantidades = {p.pk: p.cantidad for p in self.partidas.all()}
-        activas = self.items_designacion.filter(
-            designacion__cerrada=False, fecha_cierre__isnull=True, cerrada_al_archivar=False, cantidad_manual=False,
-        ).select_related("operacion_detallada__madre", "operacion_detallada__tiempo_fijo")
+        activas = self.items_designacion.filter(q_tarea_viva(), cantidad_manual=False).select_related(
+            "operacion_detallada__madre", "operacion_detallada__tiempo_fijo",
+        )
+        reabiertas = 0
         for tarea in activas:
             nueva = cantidades.get(tarea.partida_id, self.cantidad) if tarea.partida_id else self.cantidad
-            if nueva != tarea.cantidad and nueva >= tarea.hechas:
-                tarea.cantidad = nueva
-                tarea.save()  # recalcula Min y Min restantes
+            if nueva == tarea.cantidad or nueva < tarea.hechas:
+                continue
+            if tarea.hecho and nueva > tarea.cantidad:  # Hechas se queda en lo que llevaba
+                tarea.hecho, tarea.hecho_en, tarea.hecho_por = False, None, ""
+                reabiertas += 1
+            tarea.cantidad = nueva
+            tarea.save()  # recalcula Min y Min restantes
+        return reabiertas
 
     def establecer_estado(self, nuevo, guardar=True, usuario="Sistema"):
         """
@@ -450,8 +481,7 @@ class Pedido(models.Model):
         si el pedido vuelve a producción, esa fecha se borra.
         Cada cambio queda en la bitácora ("Sistema" si lo hizo una ✓, un avance o una entrega).
         """
-        anterior = self.estado
-        campos = ["estado", "fecha_terminado", "fecha_entrega", "fecha_actualizacion"]
+        anterior, estaba_detenido = self.estado, self.detenido
         self.estado = nuevo
         if nuevo == self.Estado.TERMINADO:
             self.fecha_terminado = self.fecha_terminado or timezone.localdate()
@@ -459,11 +489,23 @@ class Pedido(models.Model):
             self.fecha_terminado = None
         if nuevo != self.Estado.ENTREGADO:
             self.fecha_entrega = None
+        else:
+            self.quitar_detenido()  # ya salió: no puede seguir detenido (A12, 09-dic)
         if guardar:
-            self.save(update_fields=campos)
+            self.save(update_fields=self.CAMPOS_ESTADO)
         if anterior != nuevo:
-            MovimientoPedido.registrar(self, MovimientoPedido.Accion.ESTATUS, usuario,
-                                       f"{self.Estado(anterior).label} → {self.Estado(nuevo).label}")
+            detalle = f"{self.Estado(anterior).label} → {self.Estado(nuevo).label}"
+            if estaba_detenido and not self.detenido:
+                detalle += " · se quitó DETENIDO"
+            MovimientoPedido.registrar(self, MovimientoPedido.Accion.ESTATUS, usuario, detalle)
+
+    # Lo que guarda establecer_estado (también el DETENIDO, que se quita al entregar)
+    CAMPOS_ESTADO = ["estado", "fecha_terminado", "fecha_entrega", "detenido", "detenido_por", "detenido_manual",
+                     "detenido_fecha_esperada", "fecha_actualizacion"]
+
+    def quitar_detenido(self):
+        self.detenido, self.detenido_manual = False, False
+        self.detenido_por, self.detenido_fecha_esperada = "", None
 
     def sincronizar_estatus(self):
         """
@@ -495,9 +537,9 @@ class Pedido(models.Model):
         """
         DETENIDO automático: se enciende si una tarea pendiente del pedido está
         bloqueada por material y se apaga cuando ya no hay ninguna.
-        Nunca toca una bandera puesta a mano.
+        Nunca toca una bandera puesta a mano. Un ENTREGADO ya no se detiene (A12).
         """
-        if self.detenido_manual:
+        if self.detenido_manual or self.estado == self.Estado.ENTREGADO:
             return
         bloqueada = (
             self.items_designacion.filter(hecho=False, designacion__cerrada=False)
@@ -541,7 +583,7 @@ class Pedido(models.Model):
         if self.cantidad and total >= self.cantidad:
             self.establecer_estado(self.Estado.ENTREGADO, guardar=False)
             self.fecha_entrega = max(e.fecha for e in entregas)
-            self.save(update_fields=["estado", "fecha_terminado", "fecha_entrega", "fecha_actualizacion"])
+            self.save(update_fields=self.CAMPOS_ESTADO)
             return
         if self.estado == self.Estado.ENTREGADO:
             self.establecer_estado(self.Estado.EN_PROCESO)

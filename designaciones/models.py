@@ -225,15 +225,19 @@ class OperacionDetallada(models.Model):
         """Contar y revisar: minutos por pedido según sus piezas. None si la operación no va por escalones."""
         for escalon in self.escalones.all():  # ordenados por "hasta"; el último sin tope = "más de"
             if escalon.hasta is None or cantidad <= escalon.hasta:
-                return redondear(escalon.minutos)
+                return escalon.minutos
         return None
 
-    def minutos_para(self, cantidad):
-        """Min de una tarea: Usa HOY × piezas; por pedido, sin multiplicar. Sin tiempo: 0."""
+    def minutos_exactos(self, cantidad):
+        """Min de una tarea sin redondear: Usa HOY × piezas; por pedido, sin multiplicar. Sin tiempo: 0."""
         unidad = self.usa_hoy
         if unidad is None:
-            return self.minutos_escalon(cantidad) or 0
-        return redondear(unidad if self.es_por_pedido else unidad * cantidad)
+            return Decimal(self.minutos_escalon(cantidad) or 0)
+        return Decimal(unidad if self.es_por_pedido else unidad * cantidad)
+
+    def minutos_para(self, cantidad):
+        """El Min que se ve en Designación: los exactos redondeados como la hoja."""
+        return redondear(self.minutos_exactos(cantidad))
 
     @property
     def es_tarea_especial(self):
@@ -452,6 +456,10 @@ class ItemDesignacion(models.Model):
         default=0,
         verbose_name="Minutos estimados",
     )
+    # Min sin redondear: con él se calcula la eficiencia, para que en tareas chicas no salga 200 % o 40 % (A8, 09-dic)
+    min_exactos = models.DecimalField(
+        max_digits=12, decimal_places=4, null=True, blank=True, verbose_name="Min estándar sin redondear",
+    )
     min_restantes = models.PositiveIntegerField(default=0, verbose_name="Min restantes")
     hecho = models.BooleanField(
         default=False,
@@ -473,6 +481,8 @@ class ItemDesignacion(models.Model):
 
     fecha_cierre = models.DateField(null=True, blank=True, db_index=True, verbose_name="Fecha de cierre")
     cerrada_al_archivar = models.BooleanField(default=False, verbose_name="✓ al archivar")
+    # Opciones › Pasar a mañana: sigue viva pero sale del día; «Nuevo día» la regresa (A2, 09-dic)
+    para_manana = models.BooleanField(default=False, verbose_name="Pasa a mañana")
 
     # Eficiencia: único dato que se captura (solo administrador)
     min_real = models.DecimalField(
@@ -517,6 +527,13 @@ class ItemDesignacion(models.Model):
         return self.operacion_detallada.es_por_pedido
 
     @property
+    def nombre_operacion(self):
+        """La operación detallada; en la tarea especial, lo que dice su Detalle (A9, 09-dic)."""
+        if self.es_especial and (self.detalle or self.descripcion_manual):
+            return self.detalle or self.descripcion_manual
+        return self.operacion_detallada.nombre
+
+    @property
     def lleva_hechas(self):
         """Empaquetar y Contar y revisar (por pedido), tarea especial y tareas sin cantidad: solo ✓."""
         return bool(self.cantidad) and not self.es_por_pedido and not self.es_especial
@@ -531,17 +548,21 @@ class ItemDesignacion(models.Model):
             return self.min_estimado_pz or Decimal(0)
         return self.operacion_detallada.usa_hoy or Decimal(0)
 
-    def calcular_minutos(self):
+    def calcular_exactos(self):
         """
-        Regla 2. Por pedido (tiempo fijo o escalones): sin multiplicar.
+        Regla 2, sin redondear. Por pedido (tiempo fijo o escalones): sin multiplicar.
         Normal: min/pz × piezas, piezas = Cant − hechas al último Nuevo día.
         Tarea especial: min estimado × Cant (sin piezas: 1).
         """
         piezas = max(self.cantidad - self.piezas_base, 0)
         if self.es_especial:
-            return redondear(self._min_por_pieza() * (self.cantidad or 1))
+            return Decimal(self._min_por_pieza() * (self.cantidad or 1))
         operacion = self.operacion_detallada
-        return operacion.minutos_para(self.cantidad if operacion.es_por_pedido else piezas)
+        return operacion.minutos_exactos(self.cantidad if operacion.es_por_pedido else piezas)
+
+    def calcular_minutos(self):
+        """El Min de la tarea: los exactos redondeados como la hoja."""
+        return redondear(self.calcular_exactos())
 
     def calcular_restantes(self):
         """min/pz × Faltan, redondeado. Con ✓: 0. Sin avance desde el último Nuevo día: igual a Min."""
@@ -554,7 +575,8 @@ class ItemDesignacion(models.Model):
     def save(self, *args, **kwargs):
         # Min se recalcula solo en las tareas activas; lo archivado no cambia (regla 2)
         if kwargs.get("update_fields") is None and self.operacion_detallada_id and self.es_activa:
-            self.minutos = self.calcular_minutos()
+            self.min_exactos = self.calcular_exactos().quantize(Decimal("0.0001"))
+            self.minutos = redondear(self.min_exactos)
         if self.es_activa:
             self.min_restantes = self.calcular_restantes()
             if kwargs.get("update_fields") is not None:
@@ -640,11 +662,23 @@ class ItemDesignacion(models.Model):
   
     # ----- Eficiencia (solo si se capturó Min real) -----
     @property
+    def min_estandar(self):
+        """Min estándar para la eficiencia: sin redondear (A8); las tareas de antes, el Min de siempre."""
+        return self.min_exactos if self.min_exactos is not None else Decimal(self.minutos)
+
+    @property
+    def min_exactos_texto(self):
+        """«0.6» cuando el Min se redondeó; vacío si es igual al Min."""
+        if self.min_exactos is None or self.min_exactos == self.minutos:
+            return ""
+        return format(self.min_exactos.quantize(Decimal("0.01")), "f").rstrip("0").rstrip(".")
+
+    @property
     def eficiencia(self):
-        """Min estándar ÷ min real, en %. Sin Min real o sin estándar no cuenta."""
-        if not self.min_real or not self.minutos:
+        """Min estándar (sin redondear) ÷ min real, en %. Sin Min real o sin estándar no cuenta."""
+        if not self.min_real or not self.min_estandar:
             return None
-        return round(self.minutos * 100 / self.min_real)
+        return round(self.min_estandar * 100 / self.min_real)
 
     @property
     def eficiencia_clase(self):
