@@ -1,5 +1,4 @@
 from datetime import timedelta
-from decimal import Decimal, InvalidOperation
 
 from django.contrib.auth.decorators import login_required, permission_required
 from django.http import HttpResponse, HttpResponseForbidden, JsonResponse
@@ -11,13 +10,16 @@ from django.utils.dateparse import parse_date
 from django.views.decorators.http import require_http_methods, require_POST
 
 from archivo.excel import libro_excel
-from archivo.views import _texto_rango, botones_rango, con_parametros, leer_rango
+from core.paginas import con_parametros
+from core.rangos import botones_rango, leer_rango, texto_rango
 from core.models import Configuracion
-from designaciones.models import ItemDesignacion, Maquina, OperacionDetallada, OperacionMadre, Operario
+from designaciones.models import ItemDesignacion, OperacionDetallada
 from designaciones.reglas import dia_de_trabajo
-from pedidos.views import quien_hace
+from core.numeros import decimal_de
+from core.roles import quien_hace
 
 from . import calculos, hojas
+from .filtros import leer_filtros, selects_filtros
 from .models import CambioEstandar
 
 MOSTRAR = {"medidas": "medidas", "fuera": "fuera de tolerancia", "listas": "listas"}
@@ -49,13 +51,6 @@ def leer_ver(request):
     return ver if ver in calculos.VER_POR else "operador"
 
 
-def leer_filtros(request):
-    """Cuatro filtros independientes; vacío = no filtra."""
-    elegidos = {clave: request.GET.get(clave, "") for clave in calculos.FILTROS}
-    filtros = {calculos.FILTROS[c]: v for c, v in elegidos.items() if v.isdigit()}
-    return elegidos, filtros
-
-
 def _vistas(request, ver):
     return [{"nombre": n, "activo": c == ver, "url": con_parametros(request, ver=c)}
             for c, (n, _) in calculos.VER_POR.items()]
@@ -81,31 +76,6 @@ def _encabezado(request, dia, pestana):
         "puede_medir": puede(request, "capturar_tiempos"),
         "puede_cambiar": puede(request, "cambiar_estandar"),
     }
-
-
-# Filtro: (etiqueta, catálogo, campo de activo, orden)
-CATALOGOS_FILTRO = {
-    "quien": ("Persona", Operario, "activo", ("-activo", "nombre")),
-    "madre": ("Operación madre", OperacionMadre, "activa", ("-activa", "nombre")),
-    "detallada": ("Operación detallada", OperacionDetallada, "activa", ("madre__nombre", "nombre")),
-    "maquina": ("Máquina", Maquina, "activa", ("-activa", "nombre")),
-}
-
-
-def selects_filtros(elegidos, tareas):
-    """
-    Opciones de los 4 filtros: solo lo que aparece en esas tareas de Designación (y lo ya elegido,
-    para que no se pierda). Las dadas de baja salen marcadas.
-    """
-    selects = []
-    for clave, (etiqueta, modelo, activo, orden) in CATALOGOS_FILTRO.items():
-        usados = set(tareas.values_list(calculos.FILTROS[clave], flat=True))
-        if elegidos[clave].isdigit():
-            usados.add(int(elegidos[clave]))
-        opciones = [(o.pk, o.nombre + ("" if getattr(o, activo) else " (baja)"))
-                    for o in modelo.objects.filter(pk__in=usados).order_by(*orden)]
-        selects.append({"nombre": clave, "etiqueta": etiqueta, "elegido": elegidos[clave], "opciones": opciones})
-    return selects
 
 
 # ---------------------------------------------------------------- pestañas
@@ -202,12 +172,9 @@ def guardar_min_real(request, pk):
     if not puede(request, "capturar_tiempos"):
         return HttpResponseForbidden("Solo el administrador captura Min real.")
     tarea = get_object_or_404(ItemDesignacion, pk=pk)
-    texto = request.POST.get("min_real", "").strip().replace(",", ".")
+    texto = request.POST.get("min_real", "").strip()
     if texto:
-        try:
-            valor = Decimal(texto).quantize(Decimal("0.1"))
-        except InvalidOperation:
-            valor = None
+        valor = decimal_de(texto, 1)
         if valor is None or not (0 < valor < 100000):
             return JsonResponse({"error": "Escribe los minutos reales (mayor a 0)."}, status=400)
         tarea.min_real, tarea.min_real_por, tarea.min_real_en = valor, quien_hace(request), timezone.now()
@@ -234,10 +201,7 @@ def cambiar_estandar(request, pk):
     if request.method == "POST":
         medidas = request.POST.get("medidas", "")
         medidas = int(medidas) if medidas.isdigit() else 0
-        try:
-            nuevo = Decimal(request.POST.get("nuevo", "").replace(",", ".")).quantize(Decimal("0.01"))
-        except InvalidOperation:
-            nuevo = None
+        nuevo = decimal_de(request.POST.get("nuevo", ""), 2)
         if nuevo is None or not (0 < nuevo < 100000):
             error = "Escribe el minuto por pieza (mayor a 0)."
             propuesto = request.POST.get("nuevo", "")
@@ -283,7 +247,7 @@ def exportar_todo(request):
     _, desde, hasta = leer_periodo(request, hoy)
     datos = calculos.datos_direccion(hoy, desde, hasta, config)
     tareas_dia = list(calculos.tareas_del_dia(dia))
-    periodo = _texto_rango(desde, hasta)
+    periodo = texto_rango(desde, hasta)
     lista = [
         hojas.hoja_tareas(tareas_dia, dia),
         hojas.hoja_operaciones(calculos.resumen_operaciones(desde, hasta, config), desde, hasta),

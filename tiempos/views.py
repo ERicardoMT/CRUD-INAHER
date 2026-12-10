@@ -13,11 +13,12 @@ from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_POST
 
 from archivo.excel import libro_excel
-from archivo.views import _pagina, botones_rango, con_parametros, leer_rango
+from core.paginas import con_parametros, paginar
+from core.rangos import botones_rango, leer_rango
 from core.models import Configuracion
 from designaciones.models import MADRE_EMPAQUETAR, OperacionDetallada, OperacionMadre
 from designaciones.reglas import sin_acentos
-from pedidos.views import quien_hace
+from core.roles import quien_hace
 
 from . import calculos
 from . import importar as importar_libro
@@ -87,7 +88,7 @@ def mediciones(request):
     hoy = timezone.localdate()
     config = Configuracion.actual()
     lista, f = filtrar_mediciones(request, hoy, config.estudio_tolerancia_pct)
-    pagina, paginas = _pagina(request, lista)
+    pagina, paginas = paginar(request, lista)
     pagina.object_list = calculos.preparar_filas(list(pagina.object_list), config.estudio_tolerancia_pct)
     resumen = calculos.resumen_operaciones()
     tarjetas = calculos.tarjetas_mediciones(hoy, resumen, config)
@@ -251,7 +252,7 @@ def filtrar_operaciones(request):
 
 def operaciones(request):
     resumen, filas, f = filtrar_operaciones(request)
-    pagina, paginas = _pagina(request, filas)
+    pagina, paginas = paginar(request, filas)
     cuenta = Counter(fila["fuente"]["clave"] for fila in resumen)
     return render(request, "tiempos/operaciones.html", {
         **f,

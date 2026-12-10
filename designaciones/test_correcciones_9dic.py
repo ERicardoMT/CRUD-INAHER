@@ -2,6 +2,9 @@
 from datetime import timedelta
 from decimal import Decimal
 
+import importlib
+
+from django.apps import apps
 from django.urls import reverse
 
 from borrados.models import PedidoBorrado
@@ -11,7 +14,9 @@ from pedidos.models import MovimientoPedido, Pedido
 from . import reglas
 from .models import TAREA_ESPECIAL, DesignacionDia, ItemDesignacion, OperacionDetallada, OperacionMadre
 from .tests import BaseDesignacion
-from .views import cerrar_dia
+from .servicios import cerrar_dia
+
+MIGRACION_0020 = importlib.import_module("designaciones.migrations.0020_acomodar_jornadas_adelantadas")
 
 
 class BorrarYPasarAMananaTests(BaseDesignacion):
@@ -160,10 +165,19 @@ class JornadasAdelantadasTests(BaseDesignacion):
         perdida.save()
         self.assertNotIn(perdida.pk, [t.pk for t in reglas.tareas_activas()])
 
-        self.assertContains(self.client.get(reverse("designaciones:hoy")), "5136")  # al abrir Designación
-        self.assertEqual(self.recargar(perdida).designacion, self.dia)
-        self.assertIn(perdida.pk, [t.pk for t in reglas.tareas_activas()])
-        self.assertFalse(DesignacionDia.objects.filter(pk=futura.pk).exists())
+        # Abrir Designación ya no escribe en la base (auditoría 10-dic): la tarea sigue donde estaba
+        self.client.get(reverse("designaciones:hoy"))
+        self.assertEqual(self.recargar(perdida).designacion, futura)
+
+        # La regla (la usa Nuevo día) y la migración 0020 (una sola vez) la regresan al pizarrón
+        for acomodar in (reglas.acomodar_adelantadas, lambda: MIGRACION_0020.acomodar(apps, None)):
+            with self.subTest(acomodar=acomodar):
+                perdida.designacion = DesignacionDia.objects.get_or_create(fecha=futura.fecha, cerrada=True)[0]
+                perdida.save()
+                acomodar()
+                self.assertEqual(self.recargar(perdida).designacion, self.dia)
+                self.assertIn(perdida.pk, [t.pk for t in reglas.tareas_activas()])
+                self.assertFalse(DesignacionDia.objects.filter(fecha=futura.fecha).exists())
 
 
 class TarjetaDelDiaTests(BaseDesignacion):

@@ -3,7 +3,7 @@ from django.utils import timezone
 
 from archivo.excel import libro_excel
 from designaciones import reglas
-from eficiencia.views import leer_filtros, selects_filtros
+from eficiencia.filtros import leer_filtros, selects_filtros
 
 from . import calculos
 

@@ -20,9 +20,10 @@
     @media (max-width: 600px) { body { margin: 14px; } h1 { font-size: 17px; } }
     @media print { .acciones { display: none; } body { margin: 10mm; } .tabla { overflow: visible; } .tabla table { min-width: 0; } }
 </style>
+    <script src="{% static 'js/acciones.js' %}" defer></script>
 </head>
 <body>
-<div class="acciones"><button type="button" onclick="window.print()">Imprimir</button></div>
+<div class="acciones"><button type="button" data-llamar="print">Imprimir</button></div>
 <h1>INAHER · Vulcanizado · hoja de la semana</h1>
 <p>Del {{ lunes|date:"l j \d\e F" }} al {{ sabado|date:"l j \d\e F \d\e Y" }}. Se anotan a mano los mismos números que en la app y se firma cada día.</p>
 <div class="tabla"><table>

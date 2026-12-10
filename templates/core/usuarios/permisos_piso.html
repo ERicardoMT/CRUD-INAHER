@@ -15,15 +15,19 @@
 
 {% block cuerpo %}
 <div class="px-cuerpo">
+    {# Foráneo y local por separado (10-dic): a cada quien solo le aparecen los envíos que tiene prendidos #}
     <section class="px-card px-lista" id="enviar">
         {% for f in filas %}
         <div class="px-renglon">
             <span class="px-avatar{% if not f.enviar %} es-apagado{% endif %}">{{ f.nombre|first|upper }}</span>
             <span class="px-crece"><strong class="d-block">{{ f.nombre }}</strong><span class="px-mini">{{ f.rol }}{% if f.user.operario %} · {{ f.user.operario.nombre }}{% endif %}</span></span>
-            <form method="post" action="{% url 'core:permiso_piso_cambiar' f.user.pk 'enviar' %}">{% csrf_token %}
-                <button type="submit" class="px-switch{% if f.enviar %} es-on{% endif %}" role="switch" aria-checked="{{ f.enviar|yesno:'true,false' }}"
-                        aria-label="Puede enviar: {{ f.nombre }}"{% if f.user.is_superuser %} disabled title="Superusuario: siempre puede"{% endif %}></button>
+            {% for t in f.tipos %}
+            <form method="post" action="{% url 'core:permiso_piso_cambiar' f.user.pk t.clave %}" class="px-switch-tipo">{% csrf_token %}
+                <span class="px-mini" aria-hidden="true">{{ t.texto }}</span>
+                <button type="submit" class="px-switch{% if t.on %} es-on{% endif %}" role="switch" aria-checked="{{ t.on|yesno:'true,false' }}"
+                        aria-label="Envíos {{ t.texto|lower }}: {{ f.nombre }}"{% if f.user.is_superuser %} disabled title="Superusuario: siempre puede"{% endif %}></button>
             </form>
+            {% endfor %}
         </div>
         {% endfor %}
     </section>
@@ -33,7 +37,7 @@
         <ol class="px-pasos-num">
             <li><b class="n">1</b><span><b>Empacar</b> es una tarea de la designación. La hace cualquiera y le sale en su perfil.</span></li>
             <li><b class="n">2</b><span>Al palomear la tarea, el pedido pasa solo a <b>Empacado</b> en Envíos.</span></li>
-            <li><b class="n">3</b><span>Solo quien tiene el permiso elige <b>foráneo o local</b>, toma las <b>fotos</b> y marca <b>Enviado</b> o <b>Entregado</b>.</span></li>
+            <li><b class="n">3</b><span>Solo quien tiene el permiso elige <b>foráneo o local</b>, toma las <b>fotos</b> y marca <b>Enviado</b> o <b>Entregado</b>. A cada quien le aparecen solo los tipos que tiene prendidos.</span></li>
         </ol>
     </section>
 

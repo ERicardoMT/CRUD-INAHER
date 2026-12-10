@@ -1,7 +1,7 @@
 import os
 import zipfile
 import xml.etree.ElementTree as ET
-from datetime import datetime, timedelta, date
+from datetime import datetime, timedelta
 from decimal import Decimal
 from django.core.management.base import BaseCommand
 from designaciones.models import Operario, Maquina, OperacionMadre, OperacionDetallada

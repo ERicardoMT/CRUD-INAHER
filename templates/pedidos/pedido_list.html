@@ -27,12 +27,14 @@
                     </a>
                 </li>
 
+                {% if perms.pedidos.delete_pedido %}
                 <li><h6 class="dropdown-header">Pedidos seleccionados <i class="bi bi-check-square"></i></h6></li>
                 <li>
-                    <button type="button" class="dropdown-item text-danger" onclick="enviarSeleccion('{% url 'pedidos:eliminar_seleccionados' %}')">
+                    <button type="button" class="dropdown-item text-danger" data-llamar="enviarSeleccion" data-url="{% url 'pedidos:eliminar_seleccionados' %}">
                         <i class="bi bi-trash"></i> Eliminar pedido
                     </button>
                 </li>
+                {% endif %}
 
                 <li><hr class="dropdown-divider"></li>
                 <li>
@@ -48,20 +50,24 @@
         </div>
 
         {% if not es_historico %}
+        {% if perms.pedidos.delete_pedido %}
         <button type="button" class="btn btn-outline-inaher d-flex align-items-center gap-1"
-                onclick="enviarSeleccion('{% url 'pedidos:archivar' %}')" title="Archivar los pedidos marcados">
+                data-llamar="enviarSeleccion" data-url="{% url 'pedidos:archivar' %}" title="Archivar los pedidos marcados">
             <i class="bi bi-archive"></i> <span class="d-none d-sm-inline">Archivar</span>
         </button>
+        {% endif %}
         {% elif perms.pedidos.desarchivar_pedido %}
         <button type="button" class="btn btn-outline-inaher d-flex align-items-center gap-1"
-                onclick="enviarSeleccion('{% url 'pedidos:desarchivar' %}')" title="Regresar los marcados a Pedidos">
+                data-llamar="enviarSeleccion" data-url="{% url 'pedidos:desarchivar' %}" title="Regresar los marcados a Pedidos">
             <i class="bi bi-box-arrow-up"></i> <span class="d-none d-sm-inline">Desarchivar</span>
         </button>
         {% endif %}
 
+        {% if perms.pedidos.add_pedido %}
         <a href="{% url 'pedidos:crear' %}" class="btn-inaher">
             <i class="bi bi-plus-lg"></i> Nuevo pedido
         </a>
+        {% endif %}
     </div>
 </div>
 
@@ -124,7 +130,7 @@
                 <tr>
                     <th class="col-check">
                         <label class="pedido-casilla-area" title="Seleccionar todos los pedidos">
-                            <input type="checkbox" class="form-check-input" onclick="toggleSelectAllPedidos(this)" aria-label="Seleccionar todos los pedidos">
+                            <input type="checkbox" class="form-check-input" data-llamar="toggleSelectAllPedidos" aria-label="Seleccionar todos los pedidos">
                         </label>
                     </th>
                     <th># Pedido</th>
@@ -183,7 +189,7 @@
                             <form method="post" action="{% url 'pedidos:cambiar_estado' pedido.pk %}">
                                 {% csrf_token %}
                                 <input type="hidden" name="next" value="{{ request.get_full_path }}">
-                                <select name="estado" class="form-select form-select-sm select-estatus" onchange="this.form.submit()"
+                                <select name="estado" class="form-select form-select-sm select-estatus" data-auto-enviar
                                         aria-label="Estatus del pedido {{ pedido.numero }}">
                                     {% for valor, nombre in estados %}
                                     <option value="{{ valor }}"{% if valor == pedido.estado %} selected{% endif %}>{{ nombre }}</option>
@@ -222,11 +228,13 @@
                             {% endif %}
                             <div class="resumen-min-acciones">
                                 <a href="{% url 'pedidos:detalle' pedido.pk %}" class="btn-outline-inaher btn-sm"><i class="bi bi-eye"></i> Ver ficha</a>
+                                {% if perms.pedidos.change_pedido %}
                                 <a href="{% url 'pedidos:editar' pedido.pk %}" class="btn-outline-inaher btn-sm"><i class="bi bi-pencil"></i> Editar</a>
-                                {% if pedido.estado != "ENTREGADO" %}
+                                {% endif %}
+                                {% if pedido.estado != "ENTREGADO" and perms.pedidos.change_pedido %}
                                 <a href="{% url 'pedidos:registrar_entrega' pedido.pk %}?next={{ request.get_full_path|urlencode }}" class="btn-outline-inaher btn-sm"><i class="bi bi-truck"></i> Registrar entrega</a>
                                 {% endif %}
-                                {% if not pedido.archivado or perms.pedidos.desarchivar_pedido %}
+                                {% if pedido.archivado and perms.pedidos.desarchivar_pedido or not pedido.archivado and perms.pedidos.delete_pedido %}
                                 <form method="post" action="{% if pedido.archivado %}{% url 'pedidos:desarchivar' %}{% else %}{% url 'pedidos:archivar' %}{% endif %}">
                                     {% csrf_token %}
                                     <input type="hidden" name="pedido_ids" value="{{ pedido.pk }}">
@@ -238,7 +246,9 @@
                                     {% endif %}
                                 </form>
                                 {% endif %}
+                                {% if perms.pedidos.delete_pedido %}
                                 <a href="{% url 'pedidos:eliminar' pedido.pk %}?next={{ request.get_full_path|urlencode }}" class="btn-outline-danger-custom btn-sm"><i class="bi bi-trash"></i> Eliminar</a>
+                                {% endif %}
                             </div>
                         </div>
                     </td>

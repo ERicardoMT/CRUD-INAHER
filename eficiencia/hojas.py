@@ -1,5 +1,5 @@
 """Hojas de Excel de Eficiencia: las usan Exportar de cada pestaña y Exportar todo."""
-from archivo.views import _texto_rango
+from core.rangos import texto_rango
 
 from . import calculos
 
@@ -24,7 +24,7 @@ def hoja_tareas(tareas, dia):
 def hoja_operaciones(filas, desde, hasta):
     return {
         "titulo": "Por operación",
-        "subtitulo": f"medidas {_texto_rango(desde, hasta)}",
+        "subtitulo": f"medidas {texto_rango(desde, hasta)}",
         "encabezados": ["Operación madre", "Operación detallada", "Unidad", "Estándar", "Real promedio",
                         "Pzas/hora real", "Veces medida", "Diferencia %", "Estado"],
         "filas": [

@@ -5,7 +5,7 @@
 {% block tabla %}
 <form method="get" class="archivo-filtros">
     {% include "archivo/_rango.html" with etiqueta="Periodo:" %}
-    <select name="mostrar" class="form-select form-select-sm" aria-label="Mostrar" onchange="this.form.submit()">
+    <select name="mostrar" class="form-select form-select-sm" aria-label="Mostrar" data-auto-enviar>
         {% for clave, nombre in opciones_mostrar.items %}<option value="{{ clave }}"{% if clave == mostrar %} selected{% endif %}>Mostrar: {{ nombre }}</option>{% endfor %}
     </select>
 </form>

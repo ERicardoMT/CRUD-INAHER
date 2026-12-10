@@ -270,6 +270,9 @@ textarea.px-input { min-height: 64px; font-weight: 400; }
 .px-switch.es-on { background: var(--px-teal-2); }
 .px-switch.es-on::after { left: 25px; }
 .px-switch:disabled { opacity: 0.6; cursor: not-allowed; }
+/* Envíos: un interruptor por tipo (foráneo / local), con su nombre arriba */
+.px-switch-tipo { display: flex; flex: none; flex-direction: column; align-items: center; gap: 2px; }
+.px-switch-tipo .px-mini { font-size: 11px; font-weight: 700; }
 .px-pasos-num { margin: 0; padding: 0; list-style: none; }
 .px-pasos-num li { display: flex; gap: 10px; font-size: 13px; }
 .px-pasos-num li + li { margin-top: 8px; }

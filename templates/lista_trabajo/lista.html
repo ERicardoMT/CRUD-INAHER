@@ -26,13 +26,13 @@
         {% include "eficiencia/_selects.html" %}
         <label class="efic-filtro">
             <span>Mostrar</span>
-            <select name="mostrar" class="form-select form-select-sm" onchange="this.form.submit()">
+            <select name="mostrar" class="form-select form-select-sm" data-auto-enviar>
                 {% for clave, nombre in opciones_mostrar.items %}<option value="{{ clave }}"{% if clave == mostrar %} selected{% endif %}>{{ nombre }}</option>{% endfor %}
             </select>
         </label>
         <label class="efic-filtro">
             <span>Orden</span>
-            <select name="orden" class="form-select form-select-sm" onchange="this.form.submit()">
+            <select name="orden" class="form-select form-select-sm" data-auto-enviar>
                 {% for clave, nombre in opciones_orden.items %}<option value="{{ clave }}"{% if clave == orden %} selected{% endif %}>{{ nombre }}</option>{% endfor %}
             </select>
         </label>

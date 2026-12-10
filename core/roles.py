@@ -18,8 +18,9 @@ cargue rutas) basta con darle ese permiso a su usuario o a su grupo.
 from functools import wraps
 
 from django.contrib import messages
-from django.http import JsonResponse
 from django.shortcuts import redirect
+
+from .permisos import SIN_PERMISO, es_ajax, negar
 
 VER, IMPRIMIR, EDITAR, PALOMEAR, NUEVO_DIA = "ver", "imprimir", "editar", "palomear", "nuevo_dia"
 ADMIN_RUTAS = "administrador_rutas"
@@ -57,6 +58,11 @@ def nombre_de(user):
     return "Sin sesión"
 
 
+def quien_hace(request):
+    """Nombre para las bitácoras: quien tiene la sesión (todo el sistema pide iniciar sesión)."""
+    return nombre_de(request.user)
+
+
 def requiere(accion):
     """Decorador: sin permiso responde 403 (JSON) o regresa a la pantalla con un aviso."""
     def decorador(vista):
@@ -64,10 +70,9 @@ def requiere(accion):
         def envuelta(request, *args, **kwargs):
             if puede(request.user, accion):
                 return vista(request, *args, **kwargs)
-            mensaje = "Tu usuario no tiene permiso para esta acción."
-            if request.headers.get("x-requested-with") == "XMLHttpRequest" or request.content_type == "application/json":
-                return JsonResponse({"ok": False, "error": mensaje}, status=403)
-            messages.error(request, mensaje)
+            if es_ajax(request):
+                return negar(request)
+            messages.error(request, SIN_PERMISO)
             return redirect("designaciones:hoy")
         return envuelta
     return decorador

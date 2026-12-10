@@ -67,5 +67,7 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="{% static 'designaciones/js/agregar_tarea.js' %}"></script>
+<script src="{% static 'designaciones/js/agregar_tarea.js' %}"
+        data-url-pedido="{% url 'designaciones:api_pedido_info' %}"
+        data-url-detalladas="{% url 'designaciones:api_operaciones_detalladas' %}"></script>
 {% endblock %}

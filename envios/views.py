@@ -6,12 +6,13 @@ from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import permission_required
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from core.acceso import ENVIAR, es_de_piso
+from core.acceso import ENVIAR, es_de_piso, tipos_de_envio
 from core.paginas import paginar
 from core.roles import ADMIN_RUTAS, nombre_de, puede
 from pedidos.models import Pedido, max_5mb, normalizar
@@ -20,6 +21,15 @@ from . import servicios
 from .models import Envio, FotoEnvio
 
 puede_enviar = permission_required(ENVIAR, raise_exception=True)
+PLURAL = {Envio.Tipo.FORANEO: "foráneos", Envio.Tipo.LOCAL: "locales"}
+
+
+def tipo_negado(request, tipo):
+    """Cada quien hace solo los envíos que tiene prendidos (foráneo, local o los dos · 10-dic)."""
+    if tipo in tipos_de_envio(request.user):
+        return False
+    messages.error(request, f"No tienes permiso de envíos {PLURAL.get(tipo, 'de ese tipo')}. Pídeselo al administrador.")
+    return True
 
 
 def es_admin(user):
@@ -75,8 +85,10 @@ def _fotos(envio):
 @puede_enviar
 def hoy(request):
     """Los cuadros de arriba (por salir · ya salieron · sin foto) filtran la lista; otro toque la muestra completa."""
-    pendientes = servicios.pendientes_de_hoy()
-    salieron = [servicios.fila_historial(e) for e in servicios.salieron_hoy()]
+    tipos = tipos_de_envio(request.user)
+    # Los envíos ya empezados de un tipo que no hace, no le aparecen
+    pendientes = [f for f in servicios.pendientes_de_hoy() if not f["envio"] or f["envio"].tipo in tipos]
+    salieron = [servicios.fila_historial(e) for e in servicios.de_los_tipos(servicios.salieron_hoy(), tipos)]
     sin_foto = ([f for f in pendientes if f["fotos_faltan"]], [f for f in salieron if not f["fotos"]])
     listas = {
         "": (pendientes, salieron),
@@ -106,6 +118,7 @@ def hoy(request):
         "kpis": kpis,
         "ver": ver,
         "filtro": next((k for k in kpis if k["clave"] == ver), None),
+        "tipos": tipos,
     })
 
 
@@ -118,7 +131,7 @@ def elegir(request, pk):
     abierto = pedido.envios.filter(cerrado_en__isnull=True).first()
     if abierto:
         return redirect("envios:ficha", pk=abierto.pk)
-    return render(request, "envios/elegir.html", {"pedido": pedido})
+    return render(request, "envios/elegir.html", {"pedido": pedido, "tipos": tipos_de_envio(request.user)})
 
 
 @require_POST
@@ -129,12 +142,20 @@ def tipo(request, pk):
     if nuevo not in Envio.Tipo.values:
         messages.error(request, "Elige foráneo o local.")
         return redirect("envios:hoy")
-    envio = pedido.envios.filter(cerrado_en__isnull=True).first()
-    if envio:
-        envio.tipo = nuevo
-        envio.save(update_fields=["tipo"])
-    else:
-        envio = Envio.objects.create(pedido=pedido, tipo=nuevo, creado_por=nombre_de(request.user))
+    if tipo_negado(request, nuevo):
+        return redirect("envios:hoy")
+    with transaction.atomic():
+        # Candado sobre el pedido: dos toques al mismo tiempo no abren dos envíos
+        # (MySQL no aplica la restricción «un envío abierto por pedido»)
+        Pedido.objects.select_for_update().filter(pk=pedido.pk).first()
+        envio = pedido.envios.filter(cerrado_en__isnull=True).first()
+        if envio and tipo_negado(request, envio.tipo):  # no cambia el de otro tipo
+            return redirect("envios:hoy")
+        if envio:
+            envio.tipo = nuevo
+            envio.save(update_fields=["tipo"])
+        else:
+            envio = Envio.objects.create(pedido=pedido, tipo=nuevo, creado_por=nombre_de(request.user))
     return redirect("envios:ficha", pk=envio.pk)
 
 
@@ -145,6 +166,8 @@ def ficha(request, pk):
     envio = Envio.objects.select_related("pedido__cliente", "entrega").filter(pk=pk).first()
     if not envio:  # p. ej. un enlace o pestaña vieja de un envío que el administrador eliminó
         messages.info(request, "Ese envío ya no existe (se eliminó o se volvió a crear). Toca el pedido otra vez aquí.")
+        return redirect("envios:hoy")
+    if tipo_negado(request, envio.tipo):
         return redirect("envios:hoy")
     pedido = Pedido.objects.prefetch_related(
         "partidas", "items_designacion__operacion_madre", "items_designacion__quien", "items_designacion__designacion",
@@ -210,6 +233,7 @@ def ficha(request, pk):
         "fotos": _fotos(envio),
         "es_admin": admin,
         "editable": editable,
+        "cambia_tipo": len(tipos_de_envio(request.user)) > 1,  # solo si hace los dos
         "faltan_fotos": faltan_fotos,
         "faltan_datos": faltan_datos,
         "puede_cerrar": not faltan_fotos and not faltan_datos,
@@ -225,6 +249,8 @@ def ficha(request, pk):
 def quitar_foto(request, pk, tipo):
     """Eliminar una foto mal tomada: quien puede enviar, mientras el envío siga abierto; ya enviado, solo el administrador."""
     envio = get_object_or_404(Envio, pk=pk)
+    if tipo_negado(request, envio.tipo):
+        return redirect("envios:hoy")
     if envio.cerrado and not es_admin(request.user):
         messages.error(request, "El envío ya se cerró: sus fotos solo las corrige el administrador.")
     elif servicios.quitar_foto(envio, tipo):
@@ -275,7 +301,8 @@ def eliminar(request, pk):
 @puede_enviar
 def historial(request):
     q = (request.GET.get("q") or "").strip()
-    entregas = servicios.historial()
+    suyas = servicios.de_los_tipos(servicios.historial(), tipos_de_envio(request.user))
+    entregas = suyas
     if q:
         clave = normalizar(q)
         entregas = entregas.filter(
@@ -287,7 +314,7 @@ def historial(request):
 
     hoy = timezone.localdate()
     inicio = hoy - timedelta(days=hoy.weekday())
-    semana = [servicios.fila_historial(e) for e in servicios.historial().filter(fecha__gte=inicio)]
+    semana = [servicios.fila_historial(e) for e in suyas.filter(fecha__gte=inicio)]
     return render(request, "envios/historial.html", {
         "q": q,
         "filas": filas,

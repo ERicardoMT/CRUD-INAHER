@@ -17,7 +17,7 @@
             {% if ver %}<input type="hidden" name="ver" value="{{ ver }}">{% endif %}
             <a href="{{ dia_anterior }}" class="btn-outline-inaher btn-sm" aria-label="Día anterior"><i class="bi bi-caret-left-fill"></i></a>
             <span class="efic-dia-nombre">{{ dia|date:"D" }}</span>
-            <input type="date" name="dia" value="{{ dia|date:'Y-m-d' }}" class="form-control form-control-sm" aria-label="Elegir día" onchange="this.form.submit()">
+            <input type="date" name="dia" value="{{ dia|date:'Y-m-d' }}" class="form-control form-control-sm" aria-label="Elegir día" data-auto-enviar>
             <a href="{{ dia_siguiente }}" class="btn-outline-inaher btn-sm" aria-label="Día siguiente"><i class="bi bi-caret-right-fill"></i></a>
         </form>
         {% endif %}

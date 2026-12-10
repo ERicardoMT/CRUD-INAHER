@@ -1,0 +1,44 @@
+# Corre solo en cada push y Pull Request (auditoría 10-dic, flujo de trabajo):
+# estilo (ruff), migraciones que falten (makemigrations --check) y todas las pruebas sobre MySQL 8.
+name: Pruebas
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: pruebas
+          MYSQL_DATABASE: inaher
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -ppruebas"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    env:
+      DB_NAME: inaher
+      DB_USER: root
+      DB_PASSWORD: pruebas
+      DB_HOST: 127.0.0.1
+      DB_PORT: "3306"
+      DJANGO_DEBUG: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+      - name: Librerías de MySQL
+        run: sudo apt-get update && sudo apt-get install -y pkg-config libmysqlclient-dev
+      - name: Dependencias
+        run: pip install -r requirements.txt -r requirements-dev.txt
+      - name: Estilo (ruff)
+        run: ruff check .
+      - name: Migraciones al día
+        run: python manage.py makemigrations --check --dry-run
+      - name: Pruebas
+        run: python manage.py test --noinput

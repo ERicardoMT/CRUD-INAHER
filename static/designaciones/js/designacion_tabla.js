@@ -47,7 +47,11 @@
         });
     }
     // ---------------------------------------------------------------- recargar fragmentos
+    // Firma de lo que se ve: el refresco automático la manda y, si nada cambió, el servidor no rearma la tabla
+    let firma = CFG.firma || "";
+
     function aplicarFragmentos(datos, foco) {
+        if (datos.firma) firma = datos.firma;
         const cuerpo = document.getElementById("tablaItemsBody");
         if (datos.tabla !== undefined && cuerpo) actualizarFilas(cuerpo, datos.tabla);
         // Tarjetas y los dos paneles de carga (Asignada y Avance) se reemplazan enteros
@@ -334,11 +338,12 @@
     }
     function refrescar() {
         if (!CFG.urlActualizar || document.hidden || ocupado()) return;
-        fetch(`${CFG.urlActualizar}?orden=${encodeURIComponent(CFG.orden || "urgencia")}`, {
+        const consulta = new URLSearchParams({ orden: CFG.orden || "urgencia", firma: firma });
+        fetch(`${CFG.urlActualizar}?${consulta}`, {
             headers: { "X-Requested-With": "XMLHttpRequest" },
         })
             .then(function (r) { return r.ok && !r.redirected ? r.json() : null; })
-            .then(function (datos) { if (datos && datos.ok && !ocupado()) aplicarFragmentos(datos); })
+            .then(function (datos) { if (datos && datos.ok && !datos.sin_cambios && !ocupado()) aplicarFragmentos(datos); })
             .catch(function () { /* sin red: lo intenta en la siguiente vuelta */ });
     }
     window.setInterval(refrescar, 15000);

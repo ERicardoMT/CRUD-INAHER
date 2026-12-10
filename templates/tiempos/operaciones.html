@@ -12,7 +12,7 @@
         <i class="bi bi-search" aria-hidden="true"></i>
         <input type="search" name="q" value="{{ q }}" maxlength="80" class="form-control" placeholder="Buscar operación…" aria-label="Buscar operación">
     </div>
-    <select name="orden" class="form-select form-select-sm" aria-label="Ordenar" onchange="this.form.submit()">
+    <select name="orden" class="form-select form-select-sm" aria-label="Ordenar" data-auto-enviar>
         {% for clave, nombre in ordenes.items %}<option value="{{ clave }}"{% if clave == orden %} selected{% endif %}>Ordenar: {{ nombre }}</option>{% endfor %}
     </select>
 </form>

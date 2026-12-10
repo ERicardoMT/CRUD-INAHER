@@ -6,12 +6,20 @@ venv/
 __pycache__/
 *.py[cod]
 
-# Base de datos local de pruebas
-db.sqlite3
+# Bases de datos, respaldos y volcados: nunca van a git (traen cuentas y datos reales)
+*.sqlite3
+*.sqlite3-*
+respaldos/
+respaldos.log
+*.sql
+*.sql.gz
+*.zip
+*.dump
 
 # Variables sensibles
 .env
 .env.*
+!.env.example
 
 # Registro de errores del servidor (sin DEBUG)
 errores.log*
@@ -22,3 +30,10 @@ media/
 
 # Entorno del editor
 .vscode/
+
+# Caché del servidor (cPanel)
+.cache/
+
+# Passenger (cPanel): reinicio y bitácora
+tmp/
+stderr.log

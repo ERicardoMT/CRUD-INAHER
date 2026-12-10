@@ -6,7 +6,7 @@ from django.db.models import Prefetch, Q
 from django.utils import timezone
 
 from designaciones.models import MADRE_EMPAQUETAR, ItemDesignacion
-from pedidos.models import Q_ITEM_VIGENTE, Entrega, EntregaPartida, MovimientoPedido, Pedido
+from pedidos.models import Entrega, EntregaPartida, MovimientoPedido, Pedido
 
 from .models import Envio, FotoEnvio
 
@@ -124,6 +124,20 @@ def historial():
     return (Entrega.objects.select_related("pedido__cliente")
             .prefetch_related(Prefetch("envios", queryset=Envio.objects.prefetch_related("fotos")))
             .order_by("-registrada_en", "-id"))
+
+
+def de_los_tipos(entregas, tipos):
+    """
+    Solo las entregas de los tipos de envío que ve quien consulta (10-dic).
+    Las registradas en la ficha del pedido (sin envío) cuentan como locales si «el cliente recoge».
+    """
+    if set(tipos) >= set(Envio.Tipo.values):
+        return entregas
+    if not tipos:
+        return entregas.none()
+    recoge = Q(paqueteria=Entrega.Paqueteria.CLIENTE_RECOGE)
+    sin_envio = Q(envios__isnull=True) & (recoge if Envio.Tipo.LOCAL in tipos else ~recoge)
+    return entregas.filter(Q(envios__tipo__in=tipos) | sin_envio).distinct()
 
 
 def fila_historial(entrega):

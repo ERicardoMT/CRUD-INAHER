@@ -14,24 +14,24 @@
         {% if q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
         {% if agrupar %}<input type="hidden" name="agrupar" value="{{ agrupar }}">{% endif %}
 
-        <select name="quien" class="form-select form-select-sm" aria-label="Quién" onchange="this.form.submit()">
+        <select name="quien" class="form-select form-select-sm" aria-label="Quién" data-auto-enviar>
             <option value="">Quién: todos</option>
             {% for o in operarios %}<option value="{{ o.pk }}"{% if o.pk|stringformat:"s" == quien %} selected{% endif %}>{{ o.nombre }}{% if not o.activo %} (baja){% endif %}</option>{% endfor %}
         </select>
-        <select name="madre" class="form-select form-select-sm" aria-label="Operación madre" onchange="this.form.submit()">
+        <select name="madre" class="form-select form-select-sm" aria-label="Operación madre" data-auto-enviar>
             <option value="">Operación madre: todas</option>
             {% for m in madres %}<option value="{{ m.pk }}"{% if m.pk|stringformat:"s" == madre %} selected{% endif %}>{{ m.nombre }}{% if not m.activa %} (baja){% endif %}</option>{% endfor %}
         </select>
-        <select name="maquina" class="form-select form-select-sm" aria-label="Máquina" onchange="this.form.submit()">
+        <select name="maquina" class="form-select form-select-sm" aria-label="Máquina" data-auto-enviar>
             <option value="">Máquina: todas</option>
             {% for m in maquinas %}<option value="{{ m.pk }}"{% if m.pk|stringformat:"s" == maquina %} selected{% endif %}>{{ m.nombre }}{% if not m.activa %} (baja){% endif %}</option>{% endfor %}
         </select>
-        <select name="modelo" class="form-select form-select-sm" aria-label="Modelo" onchange="this.form.submit()">
+        <select name="modelo" class="form-select form-select-sm" aria-label="Modelo" data-auto-enviar>
             <option value="">Modelo: todos</option>
             {% for m in modelos %}<option value="{{ m }}"{% if m == modelo %} selected{% endif %}>{{ m }}</option>{% endfor %}
         </select>
         <input type="search" name="pedido" value="{{ num_pedido }}" maxlength="30" class="form-control form-control-sm"
-               placeholder="# Pedido" aria-label="Número de pedido" onchange="this.form.submit()">
+               placeholder="# Pedido" aria-label="Número de pedido" data-auto-enviar>
 
         <div class="archivo-agrupar">
             <span>Agrupar:</span>

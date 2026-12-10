@@ -30,7 +30,7 @@
                     <td data-label="Operación detallada">{{ tarea.operacion_detallada.nombre }}</td>
                     <td data-label="Estado">{% if tarea.hecho %}<span class="text-success fw-bold">✓ Completada</span>{% elif tarea.piezas_hechas %}<span class="text-warning">{{ tarea.piezas_hechas }} piezas hechas · protegida</span>{% else %}Pendiente{% endif %}</td>
                     <td data-label="Acciones">{% if not tarea.hecho and not tarea.piezas_hechas %}
-                        <form method="post" class="m-0" onsubmit="return confirm('¿Quitar este paso de la ruta?');">
+                        <form method="post" class="m-0" data-confirmar="¿Quitar este paso de la ruta?">
                             {% csrf_token %}<input type="hidden" name="accion" value="quitar"><input type="hidden" name="tarea_id" value="{{ tarea.pk }}">
                             <button class="btn-outline-danger-custom btn-sm" type="submit">Quitar</button>
                         </form>

@@ -18,6 +18,7 @@ from core.roles import EDITAR, nombre_de, puede
 
 from . import reglas
 from .models import ItemDesignacion, Operario
+from .servicios import sincronizar_pedidos
 
 VISTAS = {
     "pedido": "Por pedido",
@@ -165,9 +166,7 @@ def _tarea_propia(request, pk):
 
 
 def _responder(request, tarea):
-    from .views import sincronizar_pedidos  # estatus del pedido con ✓ y avances
-
-    sincronizar_pedidos(tarea.pedido)
+    sincronizar_pedidos(tarea.pedido)  # estatus del pedido con ✓ y avances
     contexto = datos_de(tarea.quien, _vista(request))
     contexto.update({"hoy": timezone.localdate(), "revisando": False})
     return JsonResponse({

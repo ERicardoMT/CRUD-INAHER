@@ -32,18 +32,18 @@
                 {% if permisos.editar %}
                 <li><h6 class="dropdown-header text-uppercase small">Tareas marcadas ☑</h6></li>
                 <li>
-                    <button type="button" class="dropdown-item d-flex align-items-center gap-2" onclick="abrirAsignar()">
+                    <button type="button" class="dropdown-item d-flex align-items-center gap-2" data-llamar="abrirAsignar">
                         <i class="bi bi-person-check"></i> Asignar persona…
                     </button>
                 </li>
                 <li>
-                    <button type="button" class="dropdown-item d-flex align-items-center gap-2" onclick="pasarAManana()">
+                    <button type="button" class="dropdown-item d-flex align-items-center gap-2" data-llamar="pasarAManana">
                         <i class="bi bi-calendar-plus"></i>
                         <span>Pasar a mañana<small class="d-block text-muted">sale de hoy sin borrarse</small></span>
                     </button>
                 </li>
                 <li>
-                    <button type="button" class="dropdown-item d-flex align-items-center gap-2 text-danger" onclick="borrarMarcadas()">
+                    <button type="button" class="dropdown-item d-flex align-items-center gap-2 text-danger" data-llamar="borrarMarcadas">
                         <i class="bi bi-trash"></i>
                         <span>Borrar tareas<small class="d-block text-muted">van a Borrados</small></span>
                     </button>
@@ -123,7 +123,7 @@
                     </div>
 
                     <form method="get" class="m-0">
-                        <select name="orden" class="form-select form-select-sm" onchange="this.form.submit()" aria-label="Ordenar">
+                        <select name="orden" class="form-select form-select-sm" data-auto-enviar aria-label="Ordenar">
                             {% for clave, valor in ordenes.items %}
                             <option value="{{ clave }}"{% if clave == orden %} selected{% endif %}>Ordenar: {{ valor.0 }}</option>
                             {% endfor %}
@@ -155,7 +155,7 @@
                 <table class="table-designacion tabla-tarjetas align-middle tabla-designacion-v2" data-tabla="designacion" data-orden-global>
                     <thead>
                         <tr>
-                            <th class="col-check"><input type="checkbox" class="form-check-input" onclick="toggleSelectAllItems(this)" aria-label="Marcar todas"></th>
+                            <th class="col-check"><input type="checkbox" class="form-check-input" data-llamar="toggleSelectAllItems" aria-label="Marcar todas"></th>
                             <th>Quién</th>
                             {% if not por_pedido %}<th>Pedido</th>{% endif %}
                             <th class="text-center">Paso</th>
@@ -253,44 +253,7 @@
 
 </div>
 
-<script>
-// «Carga por persona» (junto a Columnas) muestra u oculta los dos paneles; la ✕ de cada uno lo oculta solo a él.
-// Si se ocultan los dos, la tabla usa todo el ancho. Se recuerda al volver.
-(() => {
-    const grid = document.getElementById("designacionGrid");
-    const boton = document.querySelector("[data-alternar-carga]");
-    const paneles = Array.from(document.querySelectorAll("[data-panel-carga]"));
-    let ocultos = [];
-    try { ocultos = JSON.parse(localStorage.getItem("carga-paneles-ocultos")) || []; } catch { /* sin memoria */ }
-    if (!Array.isArray(ocultos)) ocultos = [];
-    const pintar = () => {
-        paneles.forEach((p) => { p.hidden = ocultos.includes(p.dataset.panelCarga); });
-        const todos = paneles.every((p) => p.hidden);
-        grid.classList.toggle("carga-oculta", todos);
-        if (boton) boton.setAttribute("aria-expanded", String(!todos));
-        try { localStorage.setItem("carga-paneles-ocultos", JSON.stringify(ocultos)); } catch { /* sin memoria */ }
-    };
-    try { if (localStorage.getItem("carga-oculta") === "1") ocultos = paneles.map((p) => p.dataset.panelCarga); } catch { /* sin memoria */ }
-    try { localStorage.removeItem("carga-oculta"); } catch { /* sin memoria */ }  // la memoria de antes (un solo panel)
-    pintar();
-    if (boton) boton.addEventListener("click", () => {
-        ocultos = grid.classList.contains("carga-oculta") ? [] : paneles.map((p) => p.dataset.panelCarga);
-        pintar();
-    });
-    document.querySelectorAll("[data-cerrar-panel]").forEach((x) => x.addEventListener("click", () => {
-        ocultos = [...new Set([...ocultos, x.dataset.cerrarPanel])];
-        pintar();
-    }));
-
-    // Los paneles enseñan a todas las personas sin barra interna (N3): si son más altos que la pantalla,
-    // el «top» negativo hace que bajen con la página hasta que se ve su final, y ahí se quedan pegados.
-    const zona = document.querySelector(".carga-paneles");
-    const acomodar = () => { zona.style.top = `${Math.min(20, window.innerHeight - zona.offsetHeight - 20)}px`; };
-    if ("ResizeObserver" in window) new ResizeObserver(acomodar).observe(zona);  // al ocultar un panel o cambiar la carga
-    window.addEventListener("resize", acomodar);
-    acomodar();
-})();
-</script>
+<script src="{% static 'designaciones/js/paneles_carga.js' %}"></script>
 
 {% if permisos.editar %}
 <!-- ================= MODAL: AGREGAR TAREA ================= -->
@@ -410,7 +373,7 @@
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn-outline-inaher" data-bs-dismiss="modal">Cancelar</button>
-                <button type="button" class="btn-inaher" onclick="confirmarAsignar()">Asignar</button>
+                <button type="button" class="btn-inaher" data-llamar="confirmarAsignar">Asignar</button>
             </div>
         </div>
     </div>
@@ -530,10 +493,13 @@
 {% block extra_js %}
 <script src="{% static 'designaciones/js/motor_rutas_inaher.js' %}"></script>
 <script src="{% static 'designaciones/js/cargar_ruta.js' %}"></script>
-<script src="{% static 'designaciones/js/agregar_tarea.js' %}"></script>
+<script src="{% static 'designaciones/js/agregar_tarea.js' %}"
+        data-url-pedido="{% url 'designaciones:api_pedido_info' %}"
+        data-url-detalladas="{% url 'designaciones:api_operaciones_detalladas' %}"></script>
 <script src="{% static 'designaciones/js/designacion_tabla.js' %}"
         data-csrf="{{ csrf_token }}"
         data-orden="{{ orden }}"
+        data-firma="{{ firma }}"
         data-url-campo="{% url 'designaciones:guardar_campo' 0 %}"
         data-url-check="{% url 'designaciones:toggle_hecho' 0 %}"
         data-url-actualizar="{% url 'designaciones:actualizar' %}"

@@ -1,0 +1,505 @@
+/* Notas y adjuntos, barra lateral, tablas ordenables, franjas de Designación, Usuarios y páginas de error.
+   Antes era parte de app.css (auditoría 10-dic). Los 7 archivos se cargan en base.html en este orden:
+   base → designacion → pedidos → archivo → eficiencia → operacion_tiempos → ajustes.
+   El orden importa (las reglas de abajo ganan): para mover estilos de un archivo a otro, revisa la pantalla. */
+/* ==========================================================
+   Logo y barra lateral
+   ========================================================== */
+.brand-logo {
+    display: block;
+    width: 100%;
+    max-width: 190px;
+    height: auto;
+}
+
+.btn-hamburger {
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--inaher-navy);
+    line-height: 1;
+    cursor: pointer;
+}
+
+@media (min-width: 761px) {
+    html.sidebar-escondida .sidebar {
+        display: none;
+    }
+}
+/* ==========================================================
+   Tablas: ordenar, columnas, scroll arriba
+   ========================================================== */
+th[data-ordenable] {
+    cursor: pointer;
+    user-select: none;
+}
+
+th[data-ordenable]:hover {
+    background-color: #EEF3F9;
+}
+
+th[data-ordenable]::after {
+    content: "↕";
+    margin-left: 4px;
+    font-size: 10px;
+    opacity: 0.35;
+}
+
+th[aria-sort="ascending"]::after { content: "▲"; opacity: 1; }
+th[aria-sort="descending"]::after { content: "▼"; opacity: 1; }
+
+.columnas-control {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+
+.columnas-lista {
+    max-height: 60vh;
+    overflow-y: auto;
+    font-size: 13px;
+}
+
+.scroll-arriba {
+    overflow-x: auto;
+    overflow-y: hidden;
+}
+
+.scroll-arriba > div {
+    height: 1px;
+}
+/* Cuadro de Seguimiento es el botón */
+.pedido-seguimiento-item {
+    position: relative;
+}
+
+.pedido-seguimiento-item:has(.stretched-link:not(:disabled)) {
+    cursor: pointer;
+}
+
+.pedido-seguimiento-item:has(.stretched-link:not(:disabled)):hover {
+    border-color: var(--inaher-teal);
+}
+
+.pedido-seguimiento-item a:not(.stretched-link) {
+    position: relative;  
+    z-index: 2;
+}
+
+/* ==========================================================
+   Designación: letra, columnas y franjas
+   ========================================================== */
+.tabla-designacion-v2 td {
+    padding: 6px 8px;
+    color: #1E293B;
+    font-size: 14px;
+}
+
+.tabla-designacion-v2 td small,
+.tabla-designacion-v2 td .text-muted {
+    color: #334155 !important;
+}
+
+.tabla-designacion-v2 .form-select-sm { font-size: 14px; }
+.tabla-designacion-v2 .cell-producto { max-width: 220px; font-size: 14px; }
+.tabla-designacion-v2 .col-op-madre { min-width: 150px; font-weight: 600; }
+.tabla-designacion-v2 .col-op-detallada { min-width: 260px; }
+.tabla-designacion-v2 .lista-estado { white-space: normal; }
+.pedido-chip { text-decoration: none; }
+table[data-orden-global].esta-ordenada tr[data-franja] { display: none; }
+.pedido-al-ordenar { display: none; }
+table.esta-ordenada .pedido-al-ordenar { display: inline-block; margin-bottom: 4px; }
+
+/* Encabezado fijo al bajar (computadora); en celular la tabla baja con la página */
+@media (min-width: 761px) {
+    .tabla-alta {
+        max-height: calc(100vh - 120px);
+        overflow: auto;
+    }
+
+    .tabla-alta thead th {
+        position: sticky;
+        top: 0;
+        z-index: 3;
+    }
+}
+
+/* Una franja por grupo, con el color de la alerta del pedido (sin colores nuevos) */
+.franja-grupo > td {
+    padding: 8px 12px !important;
+    border-top: 6px solid #FFFFFF;
+    background: #EEF3F9;
+    box-shadow: inset 4px 0 0 var(--inaher-navy);
+}
+
+.franja-grupo.status-detenido > td  { background: #FEE2E2; box-shadow: inset 4px 0 0 #991B1B; }
+.franja-grupo.status-proceso > td   { background: #FFEDD5; box-shadow: inset 4px 0 0 #9A3412; }
+.franja-grupo.status-urgente > td   { background: #FEF9C3; box-shadow: inset 4px 0 0 #854D0E; }
+.franja-grupo.status-terminado > td { background: #DCFCE7; box-shadow: inset 4px 0 0 #166534; }
+.franja-grupo.status-neutral > td   { background: #F1F5F9; box-shadow: inset 4px 0 0 #475569; }
+
+.franja-contenido {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 12px;
+}
+
+.franja-grupo { cursor: pointer; }
+.franja-grupo:focus-visible > td { outline: 2px solid var(--inaher-teal); outline-offset: -2px; }
+.franja-flecha { display: inline-block; margin-right: 6px; transition: transform 0.15s; }
+.franja-grupo.is-cerrada .franja-flecha { transform: rotate(-90deg); }
+.franja-titulo {
+
+    color: var(--inaher-navy);
+    font-size: 18px;
+    font-weight: 800;
+}
+
+.franja-titulo a {
+    color: inherit;
+    text-decoration: none;
+}
+
+.franja-sub {
+    min-width: 0;
+    color: #1E293B;
+    font-size: 13px;
+}
+
+.franja-datos {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-left: auto;
+    color: #1E293B;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+/* Pedido detenido en la franja de Designación: el motivo puede ser largo */
+.franja-detenido {
+    max-width: 340px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+@media (max-width: 760px) {
+    .franja-datos {
+        flex-wrap: wrap;
+        width: 100%;
+        margin-left: 0;
+    }
+
+    .franja-detenido {
+        max-width: 100%;
+        white-space: normal;
+    }
+}
+/* ===== Configuración › Usuarios ===== */
+.fila-baja > td { opacity: 0.6; }
+
+.rol-chip {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 30px;
+    background: #EEF1F5;
+    color: #4B5563;
+    font-size: 11px;
+    font-weight: 800;
+}
+
+.rol-administrador { background: #E4EFFC; color: #1D4F91; }
+.rol-captura { background: #FFF0DB; color: #9A5B10; }
+.rol-trabajador { background: #E2F5E9; color: #187648; }
+
+.roles-grupo {
+    margin: 4px 0 20px;
+    padding: 0;
+    border: 0;
+}
+
+.roles-opciones {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.rol-opcion {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 14px;
+    border: 1px solid var(--border);
+    border-radius: var(--control-radius);
+    background: var(--surface);
+    cursor: pointer;
+}
+
+.rol-opcion:has(input:checked) {
+    border-color: var(--inaher-teal);
+    box-shadow: 0 0 0 3px rgba(22, 143, 145, 0.15);
+}
+
+.rol-opcion input { margin-top: 3px; accent-color: var(--inaher-teal); }
+.rol-opcion strong { display: block; color: var(--inaher-navy); }
+.rol-opcion small { color: var(--text-muted); font-size: 12px; line-height: 1.4; }
+
+/* Usuarios › botón «Módulos» (Envíos, Vulcanizado): interruptores en un menú */
+.modulos-usuario { margin: 4px 0 20px; }
+.modulos-fila { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.modulos-cuenta { color: var(--inaher-teal); font-weight: 800; }
+
+.modulos-menu {
+    width: min(380px, calc(100vw - 32px));
+    padding: 8px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    box-shadow: 0 16px 40px rgba(15, 23, 42, 0.16);
+}
+
+.modulo-opcion {
+    display: grid;
+    grid-template-columns: 38px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    margin: 0;
+    padding: 10px;
+    border-radius: 10px;
+    cursor: pointer;
+}
+
+.modulo-opcion:hover { background: #F4F7FB; }
+.modulo-opcion:has(input:checked) { background: #E8F6F5; }
+
+.modulo-icono {
+    display: grid;
+    width: 38px;
+    height: 38px;
+    place-items: center;
+    border-radius: 10px;
+    background: #EEF2F7;
+    color: var(--inaher-navy);
+    font-size: 18px;
+}
+
+.modulo-opcion:has(input:checked) .modulo-icono { background: var(--inaher-teal); color: #FFFFFF; }
+.modulo-texto strong { display: block; color: var(--inaher-navy); }
+.modulo-texto small { display: block; color: var(--text-muted); font-size: 12px; line-height: 1.4; }
+.modulo-opcion .form-check-input { width: 2.6em; height: 1.4em; margin: 0; cursor: pointer; }
+.modulo-opcion .form-check-input:checked { border-color: var(--inaher-teal); background-color: var(--inaher-teal); }
+
+.modulos-nota {
+    margin: 6px 4px 2px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border);
+    color: var(--text-muted);
+    font-size: 11.5px;
+}
+
+/* Rol Administrador: los módulos vienen con el rol, prendidos y fijos */
+.modulos-nota.es-rol { border-top: 0; padding-top: 0; color: var(--inaher-teal); font-weight: 700; }
+.modulo-opcion:has(input:disabled) { cursor: default; }
+.modulo-opcion .form-check-input:disabled { opacity: 1; cursor: default; }
+
+.modulos-elegidos { display: flex; flex-wrap: wrap; gap: 6px; }
+.modulos-ninguno { color: var(--text-muted); font-size: 12.5px; }
+
+.modulo-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: #E8F6F5;
+    color: var(--inaher-teal-dark);
+    font-size: 12.5px;
+    font-weight: 700;
+}
+
+#cajaPersona.persona-importante .field-persona {
+    padding: 10px;
+    border-radius: var(--control-radius);
+    background: #EAF6F6;
+}
+
+@media (max-width: 760px) {
+    .roles-opciones { grid-template-columns: 1fr; }
+}
+
+.personas-sin-cuenta {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 10px;
+    padding: 16px;
+}
+
+.persona-sin-cuenta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 14px;
+    border: 1px dashed var(--border);
+    border-radius: var(--control-radius);
+    background: #FAFBFD;
+}
+
+.tarifa-nombre {
+    width: 46%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ruta-partida-titulo { margin-bottom: 6px; color: var(--inaher-navy); font-size: 16px; font-weight: 800; }
+
+/* Control 30-nov: tarjetas compactas, sin afectar las del Inicio ni de Archivo. */
+.stats-grid-filtros,
+.stats-grid-resumen {
+    gap: 10px;
+}
+
+.stats-grid-filtros .stat-card,
+.stats-grid-resumen .stat-card {
+    display: flex;
+    min-width: 0;
+    min-height: 82px;
+    flex-direction: column;
+    justify-content: center;
+    gap: 5px;
+    padding: 10px 13px;
+}
+
+.stats-grid-filtros .stat-card-top,
+.stats-grid-resumen .stat-card-top {
+    gap: 7px;
+    color: var(--inaher-navy);
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.stats-grid-filtros .stat-card-top > strong,
+.stats-grid-resumen .stat-card-top > strong {
+    margin-left: auto;
+    color: var(--inaher-navy);
+    font-size: 24px;
+    line-height: 1.1;
+    white-space: nowrap;
+}
+
+.stats-grid-resumen .stat-card-top > strong.text-success { color: #187648; }
+.stats-grid-filtros .tono-red .stat-card-top > strong { color: #DC3545; }
+.stats-grid-filtros .tono-amber .stat-card-top > strong { color: #D97706; }
+.stats-grid-filtros .tono-green .stat-card-top > strong { color: #15803D; }
+.stats-grid-resumen .stat-card-top > strong small { font-size: 12px; }
+
+.stats-grid-filtros .stat-icon,
+.stats-grid-resumen .stat-icon {
+    flex: 0 0 26px;
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+    font-size: 14px;
+}
+
+.stats-grid-filtros .stat-card > small,
+.stats-grid-resumen .stat-card > small {
+    display: block;
+    font-size: 12px;
+    line-height: 1.25;
+}
+
+.stats-grid-resumen .progress { margin-top: 0 !important; }
+
+/* Área táctil de 44 px para cada casilla de Pedidos (incluida seleccionar todos). */
+table[data-tabla="pedidos"] .col-check { width: 52px; }
+.pedido-casilla-area {
+    display: grid;
+    width: 44px;
+    min-height: 44px;
+    place-items: center;
+    margin: 0 auto;
+    cursor: pointer;
+}
+.pedido-casilla-area .form-check-input {
+    width: 24px;
+    height: 24px;
+    margin: 0;
+    cursor: pointer;
+    border: 2px solid #8DA2BD;
+    border-radius: 5px;
+}
+.pedido-casilla-area:focus-within {
+    outline: 2px solid var(--inaher-teal);
+    outline-offset: 1px;
+    border-radius: 6px;
+}
+
+@media (max-width: 760px) {
+    .stats-grid-filtros,
+    .stats-grid-resumen { gap: 8px; }
+    .stats-grid-filtros .stat-card,
+    .stats-grid-resumen .stat-card { min-height: 76px; padding: 8px 10px; }
+    .stats-grid-filtros .stat-card-top,
+    .stats-grid-resumen .stat-card-top { font-size: 12px; }
+    .stats-grid-filtros .stat-card-top > strong,
+    .stats-grid-resumen .stat-card-top > strong { font-size: 20px; }
+    .stats-grid-filtros .stat-icon,
+    .stats-grid-resumen .stat-icon { flex-basis: 22px; width: 22px; height: 22px; font-size: 12px; }
+}
+
+/* ===== Tablas que en celular se vuelven tarjetas (Usuarios, Rutas de producción) ===== */
+@media (max-width: 760px) {
+    .tabla-celular thead { display: none; }
+    .tabla-celular, .tabla-celular tbody, .tabla-celular tr { display: block; width: 100%; }
+    .tabla-celular tr {
+        margin: 10px 0 0;
+        padding: 8px 14px;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        background: #FFFFFF;
+    }
+    .tabla-celular td {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        width: 100%;
+        padding: 6px 0 !important;
+        border: 0 !important;
+        text-align: right !important;
+        overflow-wrap: anywhere;
+    }
+    .tabla-celular td[data-label]::before {
+        content: attr(data-label);
+        flex: 0 0 auto;
+        color: var(--text-muted);
+        font-size: 10px;
+        font-weight: 800;
+        letter-spacing: 0.5px;
+        text-align: left;
+        text-transform: uppercase;
+    }
+    .tabla-celular td:not([data-label]) {
+        justify-content: flex-end;
+        flex-wrap: wrap;
+        margin-top: 4px;
+        padding-top: 10px !important;
+        border-top: 1px dashed var(--border) !important;
+    }
+    .tabla-celular td[colspan] { justify-content: center; border-top: 0 !important; text-align: center !important; }
+    .table-responsive:has(> .tabla-celular) { overflow: visible; }
+}
+
+/* Páginas de error (403, 404, 500): tarjeta blanca sobre el fondo de la entrada */
+.login-pagina.error-pagina { justify-content: center; }
+.error-tarjeta {
+    width: min(440px, calc(100vw - 32px));
+    padding: 32px 24px;
+    border-radius: 18px;
+    background: #FFFFFF;
+    box-shadow: 0 24px 60px rgba(8, 22, 45, 0.35);
+}
+.error-logo { display: block; width: min(160px, 60%); height: auto; margin: 0 auto 22px; }

@@ -1,0 +1,17 @@
+# Estilo del código (ruff). Lo revisan pre-commit y GitHub Actions.
+[tool.ruff]
+line-length = 130
+target-version = "py314"
+extend-exclude = ["*/migrations/*", "venv", "staticfiles"]
+
+[tool.ruff.lint]
+# E9/F: errores reales (sintaxis, nombres sin definir, imports sin usar, variables sin usar).
+# B: errores comunes (argumentos mutables por omisión, except demasiado amplio…).
+select = ["E9", "F", "B"]
+# B904 raise … from; B905 zip sin strict; B007 variable de ciclo sin usar; B023 función dentro de un ciclo
+# (en este código se usan en el mismo ciclo): no son errores aquí.
+ignore = ["B904", "B905", "B007", "B023"]
+
+[tool.ruff.lint.per-file-ignores]
+"*/models/__init__.py" = ["F401"]
+"*/views/__init__.py" = ["F401"]

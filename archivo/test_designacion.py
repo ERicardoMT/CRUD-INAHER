@@ -7,7 +7,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from designaciones.models import DesignacionDia, ItemDesignacion, OperacionDetallada, OperacionMadre, Operario
-from designaciones.views import cerrar_dia
+from designaciones.servicios import cerrar_dia
 from pedidos.models import PartidaPedido, Pedido
 
 

@@ -1,17 +1,39 @@
-"""Bloqueo de fuerza bruta en el inicio de sesión: muchos intentos fallidos → esperar unos minutos."""
+"""
+Bloqueo de fuerza bruta en el inicio de sesión: muchos intentos fallidos → esperar unos minutos.
+
+Tres contadores (auditoría 10-dic, 1.4):
+- usuario + equipo (5): quien se equivoca de contraseña espera; desde otro equipo la cuenta sigue entrando,
+  así nadie le bloquea la cuenta a otro con 5 intentos.
+- equipo (20): un mismo equipo no prueba muchas cuentas.
+- cuenta (50, desde cualquier equipo): frena que muchos equipos ataquen la misma cuenta.
+"""
 import hashlib
 
 from django.conf import settings
 from django.core.cache import cache
 
 
+def ip_de(request):
+    """
+    La IP real. Detrás del devtunnel o de un proxy todos llegan con la IP del proxy: con
+    DJANGO_PROXIES=N se toma la que agregó el proxy número N en X-Forwarded-For (no la que
+    manda el navegador, que se puede inventar).
+    """
+    proxies = settings.PROXIES_CONFIABLES
+    reenviadas = [ip.strip() for ip in request.META.get("HTTP_X_FORWARDED_FOR", "").split(",") if ip.strip()]
+    if proxies and len(reenviadas) >= proxies:
+        return reenviadas[-proxies]
+    return request.META.get("REMOTE_ADDR", "")
+
+
 def _contadores(request, usuario):
-    """Un contador por usuario (no se guarda el nombre tal cual) y otro por equipo (IP)."""
-    usuario_hash = hashlib.sha256((usuario or "").strip().lower().encode()).hexdigest()
-    ip = request.META.get("REMOTE_ADDR", "")
+    """Las claves no guardan el nombre de usuario tal cual."""
+    cuenta = hashlib.sha256((usuario or "").strip().lower().encode()).hexdigest()
+    ip = ip_de(request)
     return (
-        (f"login:usuario:{usuario_hash}", settings.LOGIN_INTENTOS_POR_USUARIO),
+        (f"login:usuario:{cuenta}:{ip}", settings.LOGIN_INTENTOS_POR_USUARIO),
         (f"login:ip:{ip}", settings.LOGIN_INTENTOS_POR_IP),
+        (f"login:cuenta:{cuenta}", settings.LOGIN_INTENTOS_POR_CUENTA),
     )
 
 
@@ -30,23 +52,29 @@ def registrar_fallo(request, usuario):
 
 
 def limpiar(request, usuario):
-    cache.delete_many([clave for clave, _ in _contadores(request, usuario)])
-    
+    """Al entrar bien solo se limpia su contador (usuario + equipo): el del equipo y el de la cuenta siguen."""
+    cache.delete(_contadores(request, usuario)[0][0])
+
+
 class CabecerasSeguridad:
     """
     Cabeceras extra en todas las respuestas:
     - CSP: el navegador solo carga scripts, estilos e imágenes de este sitio y del CDN de Bootstrap.
-      Bloquea scripts de otros dominios, plugins, cambiar la dirección base y mandar formularios a otro sitio.
+      No corre scripts escritos dentro de la página (lo que bloquea casi cualquier XSS), ni de otros dominios;
+      tampoco plugins, cambiar la dirección base ni mandar formularios a otro sitio.
     - Permissions-Policy: apaga permisos que el sistema no usa (ubicación, micrófono, pagos, USB).
     """
 
     CSP = "; ".join([
         "default-src 'self'",
-        "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net",
+        # Sin 'unsafe-inline' (auditoría 1.6): los scripts están en static/ y las acciones van con data-* (js/acciones.js)
+        "script-src 'self' https://cdn.jsdelivr.net",
+        # Los estilos sí: hay atributos style en las plantillas
         "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net",
         "font-src 'self' https://cdn.jsdelivr.net data:",
         "img-src 'self' data: blob:",
-        "connect-src 'self'",
+        # El CDN solo por los .map de Bootstrap que pide la consola del navegador (F12); el sistema no lo usa
+        "connect-src 'self' https://cdn.jsdelivr.net",
         "object-src 'none'",
         "base-uri 'self'",
         "form-action 'self'",

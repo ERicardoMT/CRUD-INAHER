@@ -1,0 +1,10 @@
+# Lo que usa el sistema en todos lados. No instales este directo: usa requirements.txt (equipo)
+# o requirements-cpanel.txt (servidor), que lo incluyen junto con su conector de MySQL.
+asgiref==3.13.0
+Django==5.2.18
+et_xmlfile==2.0.0
+openpyxl==3.1.5
+pillow==13.0.0
+sqlparse==0.6.0
+tzdata==2026.5
+whitenoise==6.12.0

@@ -98,7 +98,7 @@
                             {% if u.is_active %}
                                 {% if u != request.user %}
                                 <form method="post" action="{% url 'core:usuario_baja' u.pk %}" class="m-0"
-                                      onsubmit="return confirm('¿Dar de baja a {{ u.username|escapejs }}? Ya no podrá entrar; su historial se conserva y se puede reactivar.');">
+                                      data-confirmar="¿Dar de baja a {{ u.username|escapejs }}? Ya no podrá entrar; su historial se conserva y se puede reactivar.">
                                     {% csrf_token %}
                                     <button type="submit" class="btn-outline-danger-custom btn-sm"><i class="bi bi-person-dash"></i> Dar de baja</button>
                                 </form>

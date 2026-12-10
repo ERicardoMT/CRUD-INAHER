@@ -1,0 +1,14 @@
+{# ¿Foráneo o local?: solo los tipos que tiene prendidos quien envía (10-dic). Sin «accion», el JS de la hoja la pone. #}
+{% for t in tipos %}
+<form method="post"{% if accion %} action="{{ accion }}"{% endif %}>{% csrf_token %}
+    {% if t == "FORANEO" %}
+    <button type="submit" name="tipo" value="FORANEO" class="px-elegir es-foraneo">
+        <i class="bi bi-truck"></i><span><strong>Foráneo</strong><small>Se va por paquetería, con guía</small></span>
+    </button>
+    {% else %}
+    <button type="submit" name="tipo" value="LOCAL" class="px-elegir es-local">
+        <i class="bi bi-person"></i><span><strong>Local</strong><small>Lo recogen aquí</small></span>
+    </button>
+    {% endif %}
+</form>
+{% endfor %}

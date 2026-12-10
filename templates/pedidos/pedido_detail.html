@@ -68,7 +68,7 @@
                     id="estadoPedido"
                     name="estado"
                     class="form-select form-select-sm"
-                    onchange="this.form.submit()"
+                    data-auto-enviar
                 >
                     {% for valor, nombre in estados %}
                     <option value="{{ valor }}"{% if valor == pedido.estado %} selected{% endif %}>
@@ -95,7 +95,7 @@
                 <i class="bi bi-printer"></i> Imprimir ficha
             </a>
 
-            {% if not pedido.archivado or perms.pedidos.desarchivar_pedido %}
+            {% if pedido.archivado and perms.pedidos.desarchivar_pedido or not pedido.archivado and perms.pedidos.delete_pedido %}
             <form
                 method="post"
                 action="{% if pedido.archivado %}{% url 'pedidos:desarchivar' %}{% else %}{% url 'pedidos:archivar' %}{% endif %}"
@@ -114,9 +114,11 @@
             </form>
             {% endif %}
 
+            {% if perms.pedidos.change_pedido %}
             <a href="{% url 'pedidos:editar' pedido.pk %}" class="btn-outline-inaher">
                 <i class="bi bi-pencil"></i> Editar
             </a>
+            {% endif %}
 
             {% if not pedido.archivado and puede_administrar_rutas %}
             <a href="{% url 'designaciones:editar_ruta_pedido' pedido.pk %}" class="btn-outline-inaher">
@@ -124,7 +126,7 @@
             </a>
             {% endif %}
 
-            {% if pedido.estado != "ENTREGADO" %}
+            {% if pedido.estado != "ENTREGADO" and perms.pedidos.change_pedido %}
             <a
                 href="{% url 'pedidos:registrar_entrega' pedido.pk %}?next={{ request.get_full_path|urlencode }}"
                 class="btn-inaher"
@@ -133,12 +135,14 @@
             </a>
             {% endif %}
 
+            {% if perms.pedidos.delete_pedido %}
             <a
                 href="{% url 'pedidos:eliminar' pedido.pk %}?next={{ request.get_full_path|urlencode }}"
                 class="pedido-ficha-eliminar"
             >
                 <i class="bi bi-trash3"></i> Eliminar
             </a>
+            {% endif %}
 
         </div>
     </header>
@@ -419,10 +423,12 @@
                                 {% if a.es_pdf %}<i class="bi bi-file-earmark-pdf"></i>{% else %}<img src="{{ a.archivo.url }}" alt="{{ a.nombre }}" loading="lazy">{% endif %}
                             </a>
                             <figcaption>{{ a.nombre|truncatechars:24 }}<small>{{ a.subido_en|date:"d M" }}{% if a.subido_por %} · {{ a.subido_por }}{% endif %}</small></figcaption>
-                            <form method="post" action="{% url 'pedidos:quitar_adjunto' a.pk %}" onsubmit="return confirm('¿Quitar este adjunto?');">
+                            {% if perms.pedidos.delete_pedido %}
+                            <form method="post" action="{% url 'pedidos:quitar_adjunto' a.pk %}" data-confirmar="¿Quitar este adjunto?">
                                 {% csrf_token %}
                                 <button type="submit" class="pedido-adjunto-quitar" aria-label="Quitar {{ a.nombre }}"><i class="bi bi-x"></i></button>
                             </form>
+                            {% endif %}
                         </figure>
                         {% endfor %}
                     </div>
@@ -484,52 +490,5 @@
 {% block extra_js %}
 <script src="{% static 'js/archivo.js' %}"></script>
 <script src="{% static 'pedidos/js/notas.js' %}"></script>
-<script>
-// ✓ y Quién de cada tarea: se guardan igual que en Designación diaria
-async function guardarTarea(url, datos) {
-    const r = await fetch(url, {
-        method: "POST",
-        headers: {
-            "X-CSRFToken": document.querySelector("[name=csrfmiddlewaretoken]").value,
-            "X-Requested-With": "XMLHttpRequest",
-        },
-        body: datos,
-    });
-    const respuesta = await r.json();
-    if (!respuesta.ok) throw new Error(respuesta.error);
-}
-
-document.querySelectorAll(".ficha-check").forEach((casilla) => {
-    casilla.addEventListener("change", async () => {
-        casilla.disabled = true;
-        try {
-            await guardarTarea(casilla.dataset.url);
-            window.location.reload();   // avance del pedido y de cada partida, ya recalculados
-        } catch (e) {
-            casilla.checked = !casilla.checked;
-            casilla.disabled = false;
-            window.alert(e.message || "No se pudo guardar.");
-        }
-    });
-});
-
-document.querySelectorAll(".ficha-quien").forEach((lista) => {
-    let anterior = lista.value;
-    lista.addEventListener("change", async () => {
-        lista.disabled = true;
-        const datos = new FormData();
-        datos.append("campo", "quien");
-        datos.append("valor", lista.value);
-        datos.append("ligero", "1");
-        try {
-            await guardarTarea(lista.dataset.url, datos);
-            anterior = lista.value;
-        } catch (e) {
-            lista.value = anterior;
-            window.alert(e.message || "No se pudo guardar.");
-        }
-        lista.disabled = false;
-    });
-});
-</script>
+<script src="{% static 'pedidos/js/ficha_tareas.js' %}"></script>
 {% endblock %}

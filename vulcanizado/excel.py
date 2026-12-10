@@ -31,6 +31,7 @@ from openpyxl.utils import get_column_letter
 from openpyxl.utils.cell import coordinate_to_tuple
 from openpyxl.worksheet.datavalidation import DataValidation
 
+from core.excel import fila_segura
 from pedidos.fotos import comprimir_foto
 
 from .models import Molde, cabe
@@ -127,10 +128,10 @@ def exportar_moldes():
 
     columna = {campo: get_column_letter(i) for i, (campo, _, _) in enumerate(EXPORTAR, start=1)}
     for fila, molde in enumerate(Molde.objects.order_by("numero", "pk"), start=2):
-        hoja.append([
+        hoja.append(fila_segura([
             molde.get_condicion_display() if campo == "condicion" else getattr(molde, campo)
             for campo, _, _ in EXPORTAR if campo not in FOTOS
-        ])
+        ]))
         pegadas = [_pegar_foto(hoja, getattr(molde, campo), f"{columna[campo]}{fila}") for campo in FOTOS]
         hoja.row_dimensions[fila].height = ALTO_FOTO * 0.8 if any(pegadas) else None
         for celda in hoja[fila]:

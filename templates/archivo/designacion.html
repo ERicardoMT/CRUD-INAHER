@@ -15,7 +15,7 @@
         <div class="dia-navegar">
             {% if anterior %}<a href="?fecha={{ anterior|date:'Y-m-d' }}" class="btn btn-outline-inaher btn-sm" title="Día anterior"><i class="bi bi-chevron-left"></i> {{ anterior|date:"D d/m" }}</a>{% endif %}
             <form method="get" class="m-0">
-                <input type="date" name="fecha" value="{{ fecha|date:'Y-m-d' }}" class="form-control form-control-sm" aria-label="Cambiar día" onchange="this.form.submit()">
+                <input type="date" name="fecha" value="{{ fecha|date:'Y-m-d' }}" class="form-control form-control-sm" aria-label="Cambiar día" data-auto-enviar>
             </form>
             {% if siguiente %}<a href="?fecha={{ siguiente|date:'Y-m-d' }}" class="btn btn-outline-inaher btn-sm" title="Día siguiente">{{ siguiente|date:"D d/m" }} <i class="bi bi-chevron-right"></i></a>{% endif %}
             <a href="{% url 'archivo:designacion' %}" class="btn btn-outline-inaher btn-sm"><i class="bi bi-calendar3"></i> Todos los días</a>

@@ -11,7 +11,8 @@ from django.views.decorators.http import require_http_methods, require_POST
 
 from pedidos.models import Pedido
 from designaciones.models import Operario, Maquina, OperacionMadre, OperacionDetallada
-from pedidos.views import quien_hace
+from .permisos import CATALOGOS, CONFIGURACION, requiere_permiso
+from .roles import quien_hace
 from tiempos.calculos import guardar_tiempo_fijo, resumen_operaciones
 from .forms import ConfiguracionForm, MaquinaForm, OperacionMadreForm, OperacionDetalladaForm
 from .models import Configuracion, DiaInhabil
@@ -123,6 +124,7 @@ def catalogos_config(request):
     return render(request, "core/catalogos.html", contexto)
 
 @require_POST
+@requiere_permiso(CATALOGOS)
 def guardar_catalogo(request, tipo):
     if tipo == "operario":
         # Las personas se dan de alta en Configuración › Usuarios (la persona se crea con su usuario)
@@ -159,6 +161,7 @@ def madre(request, pk=None):
                   status=400 if request.method == "POST" else 200)
 
 @require_POST
+@requiere_permiso(CATALOGOS)
 def eliminar_catalogo(request, tipo, pk):
     if tipo == "operario":
         messages.info(request, "Las personas se dan de baja en Configuración › Usuarios.")
@@ -184,6 +187,7 @@ def eliminar_catalogo(request, tipo, pk):
     return redirect("core:catalogos")
 
 @require_POST
+@requiere_permiso(CONFIGURACION)
 def guardar_configuracion(request):
     form = ConfiguracionForm(request.POST, instance=Configuracion.actual())
     if form.is_valid():

@@ -17,15 +17,15 @@
 
         <input type="search" name="cliente" value="{{ cliente }}" list="archivo-clientes" maxlength="150"
                class="form-control form-control-sm" placeholder="Cliente: escribe y elige…" aria-label="Cliente"
-               onchange="this.form.submit()">
+               data-auto-enviar>
         <datalist id="archivo-clientes">{% for c in clientes %}<option value="{{ c }}">{% endfor %}</datalist>
 
-        <select name="modelo" class="form-select form-select-sm" aria-label="Modelo" onchange="this.form.submit()">
+        <select name="modelo" class="form-select form-select-sm" aria-label="Modelo" data-auto-enviar>
             <option value="">Modelo: todos</option>
             {% for m in modelos %}<option value="{{ m }}"{% if m == modelo %} selected{% endif %}>{{ m }}</option>{% endfor %}
         </select>
 
-        <select name="seguimiento" class="form-select form-select-sm" aria-label="Seguimiento" onchange="this.form.submit()">
+        <select name="seguimiento" class="form-select form-select-sm" aria-label="Seguimiento" data-auto-enviar>
             <option value="">Seguimiento: todos</option>
             {% for clave, nombre in seguimientos.items %}<option value="{{ clave }}"{% if clave == seguimiento %} selected{% endif %}>{{ nombre }}</option>{% endfor %}
         </select>
@@ -49,7 +49,7 @@
         <table class="table-designacion tabla-pedidos tabla-archivo align-middle" data-tabla="archivo-pedidos">
             <thead>
                 <tr>
-                    <th class="col-check"><input type="checkbox" class="form-check-input" onclick="toggleSelectAllPedidos(this)" aria-label="Seleccionar todos"></th>
+                    <th class="col-check"><input type="checkbox" class="form-check-input" data-llamar="toggleSelectAllPedidos" aria-label="Seleccionar todos"></th>
                     <th># Pedido</th>
                     <th>Cliente</th>
                     <th class="text-center">Cant</th>
@@ -130,7 +130,9 @@
                                 </li>
                                 {% endif %}
                                 <li><a class="dropdown-item" href="{% url 'pedidos:imprimir_ficha' p.pk %}" target="_blank" rel="noopener"><i class="bi bi-printer"></i> Imprimir ficha</a></li>
+                                {% if perms.pedidos.delete_pedido %}
                                 <li><a class="dropdown-item text-danger" href="{% url 'pedidos:eliminar' p.pk %}?next={{ request.get_full_path|urlencode }}"><i class="bi bi-trash"></i> Eliminar</a></li>
+                                {% endif %}
                             </ul>
                         </div>
                     </td>

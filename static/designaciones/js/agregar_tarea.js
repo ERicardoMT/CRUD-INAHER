@@ -6,6 +6,9 @@
 (function () {
     "use strict";
 
+    // Las direcciones vienen de la plantilla ({% url %}), no escritas aquí
+    const CFG = document.currentScript ? document.currentScript.dataset : {};
+
     document.addEventListener("DOMContentLoaded", function () {
         const $ = function (id) { return document.getElementById(id); };
         const pedido = $("id_pedido"), partida = $("id_partida"), cantidad = $("id_cantidad"), paso = $("id_paso");
@@ -30,7 +33,7 @@
             partida.appendChild(opcion("", vacia));
             totalPedido = pasoPedido = null;
             if (!pedido.value) { if (proponer && cantidad && !cantidad.value) cantidad.value = ""; return; }
-            fetch(`/designacion/api/pedido-info/?pedido_id=${encodeURIComponent(pedido.value)}`)
+            fetch(`${CFG.urlPedido}?pedido_id=${encodeURIComponent(pedido.value)}`)
                 .then(function (r) { return r.json(); })
                 .then(function (d) {
                     totalPedido = d.cantidad;
@@ -65,7 +68,7 @@
             const elegida = detallada.value;
             const elegidaMaquina = maquina ? maquina.value : "";
             if (!madre.value) return;
-            fetch(`/designacion/api/operaciones-detalladas/?madre_id=${encodeURIComponent(madre.value)}`)
+            fetch(`${CFG.urlDetalladas}?madre_id=${encodeURIComponent(madre.value)}`)
                 .then(function (r) { return r.json(); })
                 .then(function (d) {
                     detallada.innerHTML = "";

@@ -18,7 +18,7 @@ from .models import (
     TAREA_ESPECIAL, DesignacionDia, ItemDesignacion, Maquina, OperacionDetallada, OperacionMadre, Operario,
     TiempoFijo, redondear,
 )
-from .views import cerrar_dia
+from .servicios import cerrar_dia
 
 
 class BaseDesignacion(TestCase):

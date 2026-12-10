@@ -1,5 +1,5 @@
 """Cálculos de Eficiencia. Los usan las pantallas, las tarjetas y el Excel para que siempre coincidan."""
-from datetime import date, timedelta
+from datetime import timedelta
 from decimal import Decimal
 
 from django.db import transaction
@@ -85,7 +85,8 @@ def tareas_del_dia(dia, filtros=None):
     """Las tareas de Designación diaria de ese día, tal cual (incluye jornadas ya archivadas)."""
     tareas = (
         tareas_reales().filter(designacion__fecha=dia, cerrada_al_archivar=False)
-        .select_related("quien", "pedido", "operacion_madre", "operacion_detallada__tiempo_fijo", "maquina")
+        .select_related("quien", "pedido", "operacion_madre", "operacion_detallada__tiempo_fijo",
+                        "operacion_detallada__madre", "maquina")
         .prefetch_related("operacion_detallada__escalones")
         .order_by("quien__orden", "quien__nombre", "paso", "orden", "pk")
     )
@@ -400,7 +401,7 @@ def tareas_terminadas(desde, hasta):
         ItemDesignacion.objects.filter(hecho=True)
         .annotate(terminada=Coalesce("fecha_cierre", "designacion__fecha"))
         .filter(terminada__range=(desde, hasta))
-        .select_related("quien", "operacion_madre", "operacion_detallada", "maquina")
+        .select_related("quien", "operacion_madre", "operacion_detallada__madre", "operacion_detallada__tiempo_fijo", "maquina")
     )
 
 

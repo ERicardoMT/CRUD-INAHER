@@ -13,7 +13,8 @@ from pedidos.models import MovimientoPedido, Pedido
 
 from . import reglas
 from .models import ItemDesignacion, OperacionDetallada
-from .views import _deshacer_vigente, _quitar, sincronizar_pedidos
+from .servicios import sincronizar_pedidos
+from .views.comun import deshacer_vigente, quitar_con_deshacer
 
 
 def _tareas(pedido):
@@ -145,7 +146,7 @@ def editar(request, pk):
     return render(request, "designaciones/rutas_pedido/editar.html", {
         "pedido": pedido, "grupos": grupos,
         "operaciones": OperacionDetallada.objects.filter(activa=True, madre__activa=True).select_related("madre").order_by("madre__nombre", "nombre"),
-        "deshacer": _deshacer_vigente(request),
+        "deshacer": deshacer_vigente(request),
         "historicas": ItemDesignacion.objects.filter(pedido=pedido, fecha_cierre__isnull=False).count(),
     })
 
@@ -162,7 +163,7 @@ def eliminar(request, pk):
         if request.POST.get("confirmar") != "SI" or not cantidad:
             messages.error(request, "No se eliminó ninguna tarea. Se requiere confirmación.")
         else:
-            borradas = _quitar(request, tareas)
+            borradas = quitar_con_deshacer(request, tareas)
             MovimientoPedido.registrar(
                 pedido, MovimientoPedido.Accion.RUTA, nombre_de(request.user),
                 f"Ruta retirada: {borradas} tareas activas, incluidas {completas} con ✓. Están en Borrados.",

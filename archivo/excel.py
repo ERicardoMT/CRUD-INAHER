@@ -4,10 +4,12 @@ from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
+from core.excel import fila_segura, guardar, texto_seguro
+
 def _llenar_hoja(hoja, titulo, subtitulo, encabezados, filas, anchos, ahora, columnas_fecha=(), fila_encabezados=4):
-    hoja.append([f"INAHER · {titulo}"])
+    hoja.append([texto_seguro(f"INAHER · {titulo}")])
     hoja["A1"].font = Font(bold=True, size=14)
-    hoja.append([f"Exportado: {ahora:%d/%m/%Y %H:%M} · {subtitulo}"])
+    hoja.append([texto_seguro(f"Exportado: {ahora:%d/%m/%Y %H:%M} · {subtitulo}")])
     for _ in range(fila_encabezados - 3):
         hoja.append([])
     hoja.append(encabezados)
@@ -17,7 +19,7 @@ def _llenar_hoja(hoja, titulo, subtitulo, encabezados, filas, anchos, ahora, col
         celda.fill = PatternFill("solid", fgColor="E8EEF6")
 
     for fila in filas:
-        hoja.append(fila)
+        hoja.append(fila_segura(fila))
 
     for fila in hoja.iter_rows(min_row=fila_encabezado + 1):
         for i in columnas_fecha:
@@ -40,7 +42,7 @@ def libro_excel(nombre, hojas):
 
     respuesta = HttpResponse(content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     respuesta["Content-Disposition"] = f'attachment; filename="{nombre}_{ahora:%Y%m%d_%H%M}.xlsx"'
-    libro.save(respuesta)
+    guardar(libro, respuesta)
     return respuesta
 
 def respuesta_excel(nombre, titulo, subtitulo, encabezados, filas, anchos, columnas_fecha=()):

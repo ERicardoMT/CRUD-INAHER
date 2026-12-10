@@ -1,0 +1,521 @@
+/* Eficiencia y Dirección; también la pantalla de entrada y el buscador de Pedidos.
+   Antes era parte de app.css (auditoría 10-dic). Los 7 archivos se cargan en base.html en este orden:
+   base → designacion → pedidos → archivo → eficiencia → operacion_tiempos → ajustes.
+   El orden importa (las reglas de abajo ganan): para mover estilos de un archivo a otro, revisa la pantalla. */
+/* ==========================================================
+   EFICIENCIA
+   ========================================================== */
+.tono-green .stat-icon { background: #DCFCE7; color: #166534; }
+.tono-green > strong   { color: #15803D; }
+
+.efic-ok    { color: #15803D; }
+.efic-media { color: #D97706; }
+.efic-baja  { color: #DC2626; }
+
+.efic-dia {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.efic-dia input {
+    width: auto;
+}
+
+.efic-dia-nombre {
+    color: var(--text-muted);
+    font-size: 12px;
+}
+
+.efic-filtro {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    color: var(--text-muted);
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+}
+
+.efic-min-real {
+    width: 84px;
+    text-align: right;
+}
+
+.archivo-pestanas .efic-turno {
+    margin-left: auto;
+    border-bottom: 0;
+    font-weight: 500;
+}
+
+.efic-barra {
+    width: 100%;
+    min-width: 90px;
+    height: 8px;
+    overflow: hidden;
+    border-radius: 20px;
+    background: #E8EEF4;
+}
+
+.efic-barra span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--inaher-teal);
+}
+
+.efic-barra.is-excedido span {
+    background: #DC2626;
+}
+
+.tabla-efic tr.efic-total td {
+    background: #F8FAFD;
+    color: var(--inaher-navy);
+    font-weight: 800;
+}
+
+.efic-bitacora {
+    padding: 0 16px 14px;
+    font-size: 11px;
+}
+
+.efic-bitacora h3 {
+    margin: 0 0 6px;
+    color: var(--inaher-navy);
+    font-size: 12px;
+    font-weight: 800;
+}
+
+.efic-bitacora ul {
+    margin: 0;
+    padding-left: 18px;
+    color: var(--text-muted);
+}
+
+.efic-cambio {
+    font-size: 15px;
+}
+
+@media (max-width: 760px) {
+    .efic-dia {
+        width: 100%;
+    }
+
+    .efic-dia input {
+        flex: 1;
+    }
+
+    .efic-filtro {
+        flex: 1 1 calc(50% - 8px);
+    }
+
+    .archivo-pestanas .efic-turno {
+        margin-left: 0;
+    }
+
+    .efic-min-real {
+        width: 110px;
+    }
+
+    .efic-barra {
+        min-width: 120px;
+    }
+}
+
+/* ----- Inicio de sesión ----- */
+.login-pagina {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 72px 16px 32px;
+    background:
+        radial-gradient(circle at 12% 18%, rgba(22, 143, 145, 0.18), transparent 38%),
+        radial-gradient(circle at 88% 85%, rgba(32, 61, 107, 0.2), transparent 42%),
+        var(--app-background);
+}
+
+.login-tarjeta {
+    width: min(420px, 100%);
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    background: var(--surface);
+    box-shadow: 0 20px 50px rgba(23, 45, 77, 0.14);
+}
+
+.login-encabezado {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    padding: 30px 24px 26px;
+    background: linear-gradient(135deg, var(--inaher-navy-dark), var(--inaher-navy) 60%, var(--inaher-teal-dark));
+}
+
+.login-logo {
+    width: min(220px, 75%);
+    height: auto;
+}
+
+.login-etiqueta {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.1);
+    color: #FFFFFF;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+}
+
+.login-cuerpo {
+    padding: 28px 28px 8px;
+}
+
+.login-cuerpo h1 {
+    margin: 0 0 6px;
+    color: var(--inaher-navy);
+    font-size: 22px;
+    font-weight: 800;
+}
+
+.login-ayuda {
+    margin: 0 0 20px;
+    color: var(--text-muted);
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.login-label {
+    display: block;
+    margin: 0 0 6px;
+    color: var(--text-main);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.login-campo {
+    position: relative;
+    margin-bottom: 16px;
+}
+
+.login-campo > i {
+    position: absolute;
+    top: 50%;
+    left: 14px;
+    transform: translateY(-50%);
+    color: var(--text-muted);
+    font-size: 16px;
+    pointer-events: none;
+}
+
+.login-campo .form-control {
+    min-height: 46px;
+    padding-right: 44px;
+    padding-left: 42px;
+    border-radius: var(--control-radius);
+}
+
+.login-campo .form-control:focus {
+    border-color: var(--inaher-teal);
+    box-shadow: 0 0 0 3px rgba(22, 143, 145, 0.15);
+}
+
+.login-ver {
+    position: absolute;
+    top: 50%;
+    right: 6px;
+    width: 34px;
+    height: 34px;
+    transform: translateY(-50%);
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text-muted);
+}
+
+.login-ver:hover,
+.login-ver:focus-visible {
+    background: var(--app-background);
+    color: var(--inaher-navy);
+}
+
+.login-error {
+    margin: -10px 0 14px;
+    color: var(--danger-text);
+    font-size: 11px;
+}
+
+.login-boton {
+    justify-content: center;
+    width: 100%;
+    min-height: 46px;
+    margin-top: 4px;
+    font-size: 14px;
+}
+
+.login-pie {
+    display: flex;
+    gap: 6px;
+    margin-top: 20px;
+    padding: 14px 28px;
+    border-top: 1px solid var(--border);
+    background: #F8FAFD;
+    color: var(--text-muted);
+    font-size: 11px;
+}
+
+.login-firma {
+    margin: 18px 0 0;
+    color: var(--text-muted);
+    font-size: 11px;
+}
+
+@media (max-width: 480px) {
+    .login-pagina {
+        justify-content: flex-start;
+    }
+
+    .login-cuerpo {
+        padding: 22px 20px 4px;
+    }
+
+    .login-pie {
+        padding: 12px 20px;
+    }
+}
+
+
+/* ----- Eficiencia · Dirección ----- */
+.efic-zona {
+    padding: 16px;
+    border-top: 1px solid var(--border);
+}
+
+.efic-zona-titulo {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 8px;
+    margin: 0 0 12px;
+    color: var(--inaher-navy);
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 0.6px;
+}
+
+.efic-zona-titulo small {
+    color: var(--text-muted);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0;
+}
+
+.efic-zona-filtros {
+    margin: 0 -16px 14px;
+}
+
+.efic-paneles {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.efic-panel {
+    min-width: 0;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: #FFFFFF;
+}
+
+.efic-panel-ancho {
+    grid-column: 1 / -1;
+}
+
+.efic-panel > h3 {
+    margin: 0;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--border);
+    color: var(--inaher-navy);
+    font-size: 13px;
+    font-weight: 800;
+}
+
+.efic-panel .archivo-nota {
+    padding: 10px 14px;
+}
+
+.efic-scroll {
+    max-height: 420px;
+    overflow-y: auto;
+}
+
+.cabe-si { color: #15803D; font-weight: 800; }
+.cabe-no { color: #DC2626; font-weight: 800; }
+
+/* Dirección › Carga de la semana: pedidos que aún no suman porque no tienen ruta (A3, 09-dic) */
+.efic-sin-ruta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    margin: 0 0 10px;
+    padding: 8px 12px;
+    border: 1px solid #FECACA;
+    border-left: 4px solid #DC2626;
+    border-radius: 8px;
+    background: #FEF2F2;
+    color: #991B1B;
+    font-size: 13px;
+}
+
+.efic-sin-ruta a { color: #991B1B; font-weight: 700; }
+
+.tabla-efic tr.efic-hoy td {
+    background: #FFF8E6;
+    color: #92400E;
+}
+
+@media (max-width: 900px) {
+    .efic-paneles {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 760px) {
+    .efic-zona {
+        padding: 12px 8px;
+    }
+
+    .efic-zona-filtros {
+        margin: 0 -8px 12px;
+    }
+
+    .tabla-efic tr.efic-hoy {
+        background: #FFF8E6;
+    }
+
+    .login-card {
+        margin: 16px auto;
+        padding: 20px;
+    }
+}
+/* Inicio de sesión */
+.login-pagina {
+    display: grid;
+    min-height: 100vh;
+    place-items: center;
+    padding: 24px 16px;
+    background: linear-gradient(135deg, var(--inaher-navy) 0%, #12365F 60%, var(--inaher-teal-dark) 140%);
+}
+
+.login-tarjeta {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: min(880px, 100%);
+    overflow: hidden;
+    border-radius: 18px;
+    background: #FFFFFF;
+    box-shadow: 0 24px 60px rgba(8, 22, 45, 0.35);
+}
+
+.login-marca {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 44px 32px;
+    background: var(--inaher-navy);
+    color: #FFFFFF;
+    text-align: center;
+}
+
+.login-logo {
+    width: min(240px, 80%);
+    height: auto;
+    margin-bottom: 20px;
+}
+
+.login-marca-titulo {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 800;
+}
+
+.login-marca-texto {
+    margin: 0;
+    color: rgba(255, 255, 255, 0.7);
+    font-size: 12px;
+}
+
+.login-formulario {
+    padding: 44px 36px;
+}
+
+.login-formulario h1 {
+    margin: 0 0 4px;
+    color: var(--inaher-navy);
+    font-size: 24px;
+    font-weight: 800;
+}
+
+.login-formulario .field-block {
+    margin-bottom: 14px;
+}
+
+.login-boton {
+    justify-content: center;
+    width: 100%;
+    min-height: 44px;
+}
+
+.login-pie {
+    margin: 18px 0 0;
+    color: var(--text-muted);
+    font-size: 11px;
+}
+
+@media (max-width: 760px) {
+    .login-tarjeta {
+        grid-template-columns: 1fr;
+    }
+
+    .login-marca {
+        padding: 28px 20px;
+    }
+
+    .login-formulario {
+        padding: 24px 20px;
+    }
+}
+
+/* ----- Pedidos: buscador ----- */
+.pedidos-buscar {
+    position: relative;
+}
+
+.pedidos-buscar input {
+    width: 260px;
+    font-size: 12px;
+}
+
+@media (max-width: 760px) {
+    .pedidos-buscar {
+        flex: 1 1 100%;
+    }
+
+    .pedidos-buscar input {
+        width: 100%;
+    }
+}
+
+.archivo-chip-boton:disabled { cursor: default; }
+.archivo-chip-boton:disabled:hover .archivo-chip { box-shadow: none; }

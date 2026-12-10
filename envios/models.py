@@ -4,6 +4,7 @@ Módulo Envíos (Corrección 25 · 1-dic-2026).
 Por empacar → Empacado → Enviado (foráneo) o Entregado (local).
 - Empacar sigue siendo una tarea de la Designación: al palomearla, el pedido sale Empacado aquí.
 - Solo quien tiene el permiso «Puede enviar» elige foráneo o local, toma las fotos y cierra el envío.
+  Cada quien ve y hace solo los tipos que tiene prendidos (foráneo, local o los dos · 10-dic).
 - Sin las fotos obligatorias no se puede marcar Enviado ni Entregado (local: solo la de la entrega, S12 9-dic).
 - La guía es el mismo dato que «Enviado» en la ficha del pedido (la Entrega).
 """
@@ -54,7 +55,11 @@ class Envio(models.Model):
         ordering = ["-creado_en", "-id"]
         verbose_name = "Envío"
         verbose_name_plural = "Envíos"
-        permissions = [("puede_enviar", "Puede enviar")]
+        permissions = [
+            ("puede_enviar", "Puede enviar"),
+            ("enviar_foraneo", "Hace envíos foráneos"),
+            ("enviar_local", "Hace envíos locales"),
+        ]
         constraints = [
             models.UniqueConstraint(fields=["pedido"], condition=Q(cerrado_en__isnull=True), name="un_envio_abierto_por_pedido"),
         ]

@@ -85,7 +85,7 @@
                 {% endif %}
                 {% if editable %}<input type="file" name="foto_{{ f.tipo }}" accept="image/*" data-auto-subir aria-label="{{ f.largo }}">
                 {% if f.foto %}<button type="submit" form="quitarFoto" formaction="{% url 'envios:quitar_foto' envio.pk f.tipo %}" class="px-foto-quitar"
-                        onclick="return confirm('¿Eliminar la foto «{{ f.corto }}»?');" title="Eliminar foto" aria-label="Eliminar la foto {{ f.corto }}"><i class="bi bi-trash"></i></button>{% endif %}
+                        data-confirmar="¿Eliminar la foto «{{ f.corto }}»?" title="Eliminar foto" aria-label="Eliminar la foto {{ f.corto }}"><i class="bi bi-trash"></i></button>{% endif %}
                 {% endif %}
             </label>
             {% endfor %}
@@ -136,7 +136,7 @@
             <span data-faltan-listo{% if not puede_cerrar %} hidden{% endif %}>Todo listo.</span>
             <button type="submit" class="px-link d-inline" style="width:auto">Guardar sin {% if envio.tipo == "LOCAL" %}entregar{% else %}enviar{% endif %}</button>
         </small>
-        <button type="submit" form="cambiarTipo" class="px-link">Cambiar a {% if envio.tipo == "LOCAL" %}foráneo{% else %}local{% endif %}</button>
+        {% if cambia_tipo %}<button type="submit" form="cambiarTipo" class="px-link">Cambiar a {% if envio.tipo == "LOCAL" %}foráneo{% else %}local{% endif %}</button>{% endif %}
     </div></div>
     {% elif editable %}
     <div class="px-pie"><div class="px-pie-int">
@@ -148,13 +148,13 @@
 {% if es_admin %}
 {% if envio.cerrado %}
 <form method="post" action="{% url 'envios:regresar' envio.pk %}" id="regresarEnvio"
-      onsubmit="return confirm('¿Regresar el pedido #{{ pedido.numero }} a «Por enviar»? Deja de contar como {% if envio.tipo == 'LOCAL' %}entregado{% else %}enviado{% endif %}.');">{% csrf_token %}</form>
+      data-confirmar="¿Regresar el pedido #{{ pedido.numero }} a «Por enviar»? Deja de contar como {% if envio.tipo == 'LOCAL' %}entregado{% else %}enviado{% endif %}.">{% csrf_token %}</form>
 {% endif %}
 <form method="post" action="{% url 'envios:eliminar' envio.pk %}" id="eliminarEnvio"
-      onsubmit="return confirm('¿Eliminar el envío del pedido #{{ pedido.numero }} con sus fotos? No se puede deshacer.');">{% csrf_token %}</form>
+      data-confirmar="¿Eliminar el envío del pedido #{{ pedido.numero }} con sus fotos? No se puede deshacer.">{% csrf_token %}</form>
 {% endif %}
-{% if not envio.cerrado %}
-<form method="post" action="{% url 'envios:tipo' pedido.pk %}" id="cambiarTipo" onsubmit="return confirm('¿Cambiar el tipo de envío?');">
+{% if not envio.cerrado and cambia_tipo %}
+<form method="post" action="{% url 'envios:tipo' pedido.pk %}" id="cambiarTipo" data-confirmar="¿Cambiar el tipo de envío?">
     {% csrf_token %}<input type="hidden" name="tipo" value="{% if envio.tipo == 'LOCAL' %}FORANEO{% else %}LOCAL{% endif %}">
 </form>
 {% endif %}

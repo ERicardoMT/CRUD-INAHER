@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% block title %}Registrar entrega · {{ pedido.numero }} | INAHER{% endblock %}
 
@@ -97,11 +98,13 @@
                     </a>
                     {% endif %}
                 </div>
+                {% if perms.pedidos.delete_pedido %}
                 <form method="post" action="{% url 'pedidos:eliminar_entrega' e.pk %}"
-                      onsubmit="return confirm('¿Quitar esta entrega de {{ e.cantidad }} pzas? El estatus se recalcula.');">
+                      data-confirmar="¿Quitar esta entrega de {{ e.cantidad }} pzas? El estatus se recalcula.">
                     {% csrf_token %}
                     <button type="submit" class="btn-action-icon text-danger" title="Quitar entrega (corrección)"><i class="bi bi-x-circle"></i></button>
                 </form>
+                {% endif %}
             </div>
             {% empty %}
             <p class="text-muted small mb-0">Aún no hay entregas. Después de guardar, aparecen aquí por fecha: partidas y cantidades, quién recibió, paquetería, guía y foto del acuse.</p>
@@ -124,9 +127,5 @@
 {% endblock %}
 
 {% block extra_js %}
-<script>
-    document.getElementById("{{ form.paqueteria.id_for_label }}")?.addEventListener("change", (e) => {
-        document.getElementById("paqueteria-otra").hidden = e.target.value !== "OTRA";
-    });
-</script>
+<script src="{% static 'pedidos/js/entrega.js' %}"></script>
 {% endblock %}

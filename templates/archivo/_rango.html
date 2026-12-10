@@ -4,6 +4,6 @@
     {% for r in rangos %}<a href="{{ r.url }}"{% if r.activo %} class="is-active" aria-current="true"{% endif %}>{{ r.nombre }}</a>{% endfor %}
 </div>
 <input type="date" name="desde" value="{{ desde|date:'Y-m-d' }}" class="form-control form-control-sm" aria-label="Desde"
-       onchange="this.form.rango.value=''; this.form.submit()">
+       data-auto-enviar="sin-rango">
 <input type="date" name="hasta" value="{{ hasta|date:'Y-m-d' }}" class="form-control form-control-sm" aria-label="Hasta"
-       onchange="this.form.rango.value=''; this.form.submit()">
+       data-auto-enviar="sin-rango">

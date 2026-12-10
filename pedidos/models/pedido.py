@@ -1,78 +1,12 @@
-from django.core.exceptions import ValidationError
-from django.core.validators import FileExtensionValidator, MinValueValidator, RegexValidator
-from decimal import Decimal
 from django.apps import apps
 from django.db import models
-from django.db.models import Exists, OuterRef, Q, Sum
+from django.db.models import Exists, OuterRef, Sum
 from django.db.models.functions import Coalesce
 from django.utils import timezone
-from urllib.parse import quote
-from .catalogo import modelos_catalogo
-import re
-import unicodedata
 
+from . import Q_ITEM_VIGENTE, Q_ITEM_VIGENTE_REL, Q_ITEM_PENDIENTE_REL, Q_ITEM_PENDIENTE, q_tarea_viva, porcentaje, texto_seguro, solo_folio, normalizar, armar_busqueda
+from .bitacora import MovimientoPedido
 
-# Al archivar un día, las tareas pendientes se copian a la jornada siguiente y la
-# original queda sin ✓ en la jornada cerrada. Para no contarlas doble, solo son
-# "vigentes" las tareas hechas o las que están en jornadas abiertas.
-Q_ITEM_VIGENTE = Q(hecho=True) | Q(designacion__cerrada=False)
-Q_ITEM_VIGENTE_REL = Q(items_designacion__hecho=True) | Q(items_designacion__designacion__cerrada=False)
-Q_ITEM_PENDIENTE_REL = Q(items_designacion__hecho=False, items_designacion__designacion__cerrada=False)
-Q_ITEM_PENDIENTE = Q(hecho=False, designacion__cerrada=False)
-
-# Tarea viva = sigue en Designación: jornada abierta, sin cerrar en Nuevo día y sin archivar con el pedido.
-# Designación la usa como reglas.Q_ACTIVA; aquí, con prefijo, para preguntar desde el pedido.
-CAMPOS_TAREA_VIVA = {"designacion__cerrada": False, "fecha_cierre__isnull": True, "cerrada_al_archivar": False}
-
-
-def q_tarea_viva(prefijo=""):
-    return Q(**{prefijo + campo: valor for campo, valor in CAMPOS_TAREA_VIVA.items()})
-
-
-def porcentaje(parte, total):
-    return round(parte * 100 / total) if total else 0
-
-# Letras (con acentos/ñ), números y signos comunes.
-texto_seguro = RegexValidator(
-    r"^[\w\s.,;:#°/()&'\"¿?¡!@%+\-]*$",
-    "Solo letras, números y signos básicos (sin emojis ni símbolos especiales).",
-)
-solo_guia = RegexValidator(r"^[A-Za-z0-9\-]*$", "La guía solo lleva letras, números y guiones.")
-
-ACUSE_MAX_MB = 5
-
-
-def max_5mb(archivo):
-    if archivo.size > ACUSE_MAX_MB * 1024 * 1024:
-        raise ValidationError(f"El archivo pesa más de {ACUSE_MAX_MB} MB.")
-solo_folio = RegexValidator(r"^[A-Za-z0-9\-]*$", "Solo letras, números y guiones.")
-
-
-def normalizar(texto):
-    """Para buscar: sin acentos, minúsculas, solo letras y números ("#F-2231" → "f2231")."""
-    texto = unicodedata.normalize("NFKD", str(texto or ""))
-    texto = "".join(c for c in texto if not unicodedata.combining(c))
-    return re.sub(r"[^0-9a-z]", "", texto.lower())
-
-def detectar_modelo(descripcion):
-    """Modelo exacto según el catálogo del motor de rutas. R-3 no trae MR-338 ni NR-3."""
-    texto = (descripcion or "").upper()
-    for modelo in sorted(modelos_catalogo(), key=len, reverse=True):
-        partes = [re.escape(p) for p in re.split(r"[\s\-]+", modelo.upper()) if p]
-        patron = r"(?<![A-Z0-9])" + r"[\s\-]?".join(partes) + r"(?![A-Z0-9])"
-        if re.search(patron, texto):
-            return modelo
-    return ""
-
-
-def armar_busqueda(pedido):
-    """Texto del buscador: # pedido, cotización, OC, cliente, folio, partidas, modelos y guías."""
-    piezas = [pedido.numero, pedido.cotizacion, pedido.oc_cliente, pedido.factura_folio, pedido.descripcion,
-              pedido.cliente.nombre if pedido.cliente_id else ""]
-    for descripcion, modelo in pedido.partidas.values_list("descripcion", "modelo"):
-        piezas += [descripcion, modelo]
-    piezas += list(pedido.entregas.values_list("guia", flat=True))
-    return "|".join(normalizar(p) for p in piezas if p)
 
 class Cliente(models.Model):
     nombre = models.CharField(max_length=150, unique=True, verbose_name="Nombre")
@@ -153,7 +87,7 @@ class PedidoQuerySet(models.QuerySet):
         return (
             self.entregados_cobrables()
             .exclude(factura_estado=Pedido.Factura.PENDIENTE)
-            .exclude(pagos__tipo=Pago.Tipo.LIQUIDACION)
+            .exclude(pagos__tipo=self.model._meta.get_field("pagos").related_model.Tipo.LIQUIDACION)
         )
 
     def buscar(self, texto):
@@ -164,6 +98,8 @@ class PedidoQuerySet(models.QuerySet):
             if clave:
                 pedidos = pedidos.filter(busqueda__contains=clave)
         return pedidos
+
+
 class Pedido(models.Model):
 
     class Estado(models.TextChoices):
@@ -417,17 +353,27 @@ class Pedido(models.Model):
     def pct_avance(self):
         return porcentaje(self.min_hechos, self.min_total)
 
-    def avance_partidas(self):
+    @classmethod
+    def minutos_por_partida(cls, pedidos):
         """
-        % por partida = minutos hechos ÷ minutos de todas sus tareas, contando los avances
-        (piezas hechas sin ✓). Tareas sin partida (p. ej. Empaquetar) solo suman al pedido.
+        {partida_id: {total, restantes}} de las tareas vigentes de esos pedidos, en una sola consulta
+        (la lista de pedidos la pide una vez para toda la página, no una por pedido · 10-dic).
         """
-        datos = {
+        tareas = cls._meta.get_field("items_designacion").related_model.objects
+        return {
             fila["partida_id"]: fila
-            for fila in self.items_designacion.filter(Q_ITEM_VIGENTE, partida__isnull=False)
+            for fila in tareas.filter(Q_ITEM_VIGENTE, partida__isnull=False, pedido__in=pedidos)
             .values("partida_id")
             .annotate(total=Sum("minutos"), restantes=Sum("min_restantes", filter=Q_ITEM_PENDIENTE))
         }
+
+    def avance_partidas(self, minutos=None):
+        """
+        % por partida = minutos hechos ÷ minutos de todas sus tareas, contando los avances
+        (piezas hechas sin ✓). Tareas sin partida (p. ej. Empaquetar) solo suman al pedido.
+        minutos: lo de minutos_por_partida si ya se pidió para varios pedidos juntos.
+        """
+        datos = self.minutos_por_partida([self]) if minutos is None else minutos
         resultado = []
         for partida in self.partidas.all():
             fila = datos.get(partida.pk)
@@ -618,7 +564,7 @@ class Pedido(models.Model):
     @property
     def liquidacion(self):
         """El pago de liquidación, o None si todavía no se liquida."""
-        return next((p for p in self.pagos.all() if p.tipo == Pago.Tipo.LIQUIDACION), None)
+        return next((p for p in self.pagos.all() if p.tipo == self.pagos.model.Tipo.LIQUIDACION), None)
     @property
     def pagado_parcial(self):
         """Mientras no se liquida: suma de anticipos y abonos, y el último pago (con su fecha)."""
@@ -692,232 +638,3 @@ class Pedido(models.Model):
             "archivado", "archivado_en", "archivado_sin_terminar",
             "archivado_motivo", "archivado_motivo_otro", "fecha_actualizacion",
         ])
-
-class PartidaPedido(models.Model):
-    pedido = models.ForeignKey(
-        Pedido,
-        on_delete=models.CASCADE,
-        related_name="partidas",
-    )
-    cantidad = models.PositiveIntegerField(
-        default=1,
-        validators=[MinValueValidator(1, "La cantidad debe ser mayor a 0.")],
-        verbose_name="Cant",
-    )
-    descripcion = models.CharField(
-        max_length=255,
-        verbose_name="Descripción",
-    )
-    modelo = models.CharField(
-        max_length=40, blank=True, 
-        default="", 
-        db_index=True, 
-        editable=False, 
-        verbose_name="Modelo"
-    )
-    class Meta:
-        ordering = ["id"]
-        verbose_name = "Partida"
-        verbose_name_plural = "Partidas"
-
-    def __str__(self):
-        return f"{self.cantidad} {self.descripcion}"
-    
-    def save(self, *args, **kwargs):
-        self.modelo = detectar_modelo(self.descripcion)
-        super().save(*args, **kwargs)
-
-    @property
-    def entregado(self):
-        return sum(e.cantidad for e in self.entregas.all())
-
-    @property
-    def faltan(self):
-        return max(self.cantidad - self.entregado, 0)
-
-class MovimientoPedido(models.Model):
-    """Bitácora: quién eliminó, archivó o desarchivó un pedido."""
-    class Accion(models.TextChoices):
-        ELIMINADO = "ELIMINADO", "Eliminado"
-        ARCHIVADO = "ARCHIVADO", "Archivado"
-        ARCHIVADO_SIN_TERMINAR = "ARCHIVADO_SIN_TERMINAR", "Archivado sin terminar"
-        DESARCHIVADO = "DESARCHIVADO", "Desarchivado"
-        FOLIO_CAMBIADO = "FOLIO_CAMBIADO", "Folio de factura cambiado"
-        CAPTURADO = "CAPTURADO", "Capturado"
-        EDITADO = "EDITADO", "Editado"
-        ESTATUS = "ESTATUS", "Estatus"
-        ENTREGA = "ENTREGA", "Entrega registrada"
-        ENTREGA_QUITADA = "ENTREGA_QUITADA", "Entrega quitada"
-        NOTAS = "NOTAS", "Notas"
-        ADJUNTO = "ADJUNTO", "Adjunto agregado"
-        ADJUNTO_QUITADO = "ADJUNTO_QUITADO", "Adjunto quitado"
-        FACTURA = "FACTURA", "Factura"
-        PAGO = "PAGO", "Pago registrado"
-        PAGO_QUITADO = "PAGO_QUITADO", "Pago quitado"
-        RUTA = "RUTA", "Ruta cargada en Designación"
-
-    fecha = models.DateTimeField(auto_now_add=True, verbose_name="Fecha")
-    accion = models.CharField(max_length=30, choices=Accion.choices, verbose_name="Acción")
-    # Se guarda el número como texto para que el registro sobreviva a la eliminación
-    pedido_numero = models.CharField(max_length=30, verbose_name="# Pedido")
-    detalle = models.CharField(max_length=255, blank=True, default="", verbose_name="Detalle")
-    usuario = models.CharField(max_length=150, verbose_name="Quién")
-
-    class Meta:
-        ordering = ["-fecha", "-id"]
-        verbose_name = "Movimiento de pedido"
-        verbose_name_plural = "Bitácora de pedidos"
-
-    def __str__(self):
-        return f"{self.get_accion_display()} · {self.pedido_numero} · {self.usuario}"
-    @classmethod
-    def registrar(cls, pedido, accion, usuario, detalle=""):
-        """Un solo lugar para anotar en la bitácora."""
-        return cls.objects.create(
-            pedido_numero=pedido.numero, accion=accion,
-            usuario=(usuario or "Sin nombre")[:150], detalle=str(detalle)[:255],
-        )
-
-class Entrega(models.Model):
-    """Entrega a cliente. Admite parciales: el pedido se cierra al completar la cantidad."""
-
-    class Paqueteria(models.TextChoices):
-        ESTAFETA = "ESTAFETA", "Estafeta"
-        DHL = "DHL", "DHL"
-        FEDEX = "FEDEX", "FedEx"
-        PAQUETEXPRESS = "PAQUETEXPRESS", "Paquetexpress"
-        MERCADO_LIBRE = "MERCADO_LIBRE", "Mercado Libre"
-        CASTORES = "CASTORES", "Castores"
-        TRES_GUERRAS = "TRES_GUERRAS", "Tres Guerras"
-        FLETE_PROPIO = "FLETE_PROPIO", "Flete propio"
-        CLIENTE_RECOGE = "CLIENTE_RECOGE", "Cliente recoge"
-        OTRA = "OTRA", "Otra"
-
-    SIN_GUIA = {Paqueteria.FLETE_PROPIO, Paqueteria.CLIENTE_RECOGE}
-    RASTREO = {
-        Paqueteria.ESTAFETA: "https://rastreositecorecms.azurewebsites.net/Tracking/searchByGet/?wayBillType=1&wayBill={}",
-        Paqueteria.DHL: "https://www.dhl.com/mx-es/home/rastreo.html?tracking-id={}&submit=1",
-        Paqueteria.FEDEX: "https://www.fedex.com/fedextrack/?trknbr={}",
-        Paqueteria.PAQUETEXPRESS: "https://www.paquetexpress.com.mx/rastreo/{}",
-    }
-
-    pedido = models.ForeignKey(Pedido, on_delete=models.CASCADE, related_name="entregas")
-    fecha = models.DateField(default=timezone.localdate, verbose_name="Fecha de entrega")
-    cantidad = models.PositiveIntegerField(
-        validators=[MinValueValidator(1, "La cantidad debe ser mayor a 0.")],
-        verbose_name="Cantidad entregada",
-    )
-    nota = models.CharField(max_length=200, blank=True, default="", validators=[texto_seguro], verbose_name="Nota")
-    recibe = models.CharField(max_length=80, blank=True, default="", validators=[texto_seguro], verbose_name="Quién recibe")
-    paqueteria = models.CharField(max_length=20, choices=Paqueteria.choices, blank=True, default="", verbose_name="Paquetería")
-    paqueteria_otra = models.CharField(max_length=60, blank=True, default="", validators=[texto_seguro], verbose_name="¿Cuál paquetería?")
-    guia = models.CharField(max_length=40, blank=True, default="", validators=[solo_guia], verbose_name="Número de guía", db_index= True,)
-    acuse = models.ImageField(
-        upload_to="acuses/%Y/%m/", blank=True,
-        validators=[FileExtensionValidator(["jpg", "jpeg", "png", "webp"]), max_5mb],
-        verbose_name="Foto / acuse",
-    )
-    registrada_por = models.CharField(max_length=150, blank=True, default="", verbose_name="Registró")
-    registrada_en = models.DateTimeField(auto_now_add=True)
-
-    class Meta:
-        ordering = ["fecha", "id"]
-        verbose_name = "Entrega"
-        verbose_name_plural = "Entregas"
-
-    def __str__(self):
-        return f"{self.cantidad} pzas · {self.pedido.numero} · {self.fecha:%d/%m/%Y}"
-    
-    @property
-    def paqueteria_nombre(self):
-        """Nombre a mostrar: si es "Otra", lo que escribió el usuario."""
-        if self.paqueteria == self.Paqueteria.OTRA and self.paqueteria_otra:
-            return self.paqueteria_otra
-        return self.get_paqueteria_display()
-    
-    @property
-    def rastreo_url(self):
-        plantilla = self.RASTREO.get(self.paqueteria)
-        return plantilla.format(quote(self.guia)) if plantilla and self.guia else ""
-
-    def quitar(self, quien, detalle=""):
-        """Borra la entrega (capturada por error o un envío que se regresó) y el pedido se recalcula."""
-        pedido = self.pedido
-        MovimientoPedido.registrar(pedido, MovimientoPedido.Accion.ENTREGA_QUITADA, quien, detalle or self)
-        self.acuse.delete(save=False)
-        self.delete()
-        pedido.actualizar_por_entregas()
-
-
-class EntregaPartida(models.Model):
-    """Cuánto de cada partida se fue en una entrega."""
-    entrega = models.ForeignKey(Entrega, on_delete=models.CASCADE, related_name="partidas")
-    partida = models.ForeignKey(PartidaPedido, on_delete=models.CASCADE, related_name="entregas")
-    cantidad = models.PositiveIntegerField(verbose_name="Entregado")
-
-    class Meta:
-        verbose_name = "Partida entregada"
-        verbose_name_plural = "Partidas entregadas"
-class Pago(models.Model):
-    """Pagos del pedido. Anticipo y Abono llevan cantidad en pesos; la cobranza completa sigue en el SAE."""
-
-    class Tipo(models.TextChoices):
-        LIQUIDACION = "LIQUIDACION", "Liquidación (pago total)"
-        ANTICIPO = "ANTICIPO", "Anticipo"
-        ABONO = "ABONO", "Abono"
-
-    class Forma(models.TextChoices):
-        TRANSFERENCIA = "TRANSFERENCIA", "Transferencia"
-        EFECTIVO = "EFECTIVO", "Efectivo"
-        TARJETA = "TARJETA", "Tarjeta"
-        MERCADO_PAGO = "MERCADO_PAGO", "Mercado Pago"
-        CREDITO = "CREDITO", "Crédito (por cobrar)"
-
-    pedido = models.ForeignKey(Pedido, on_delete=models.CASCADE, related_name="pagos")
-    fecha = models.DateField(default=timezone.localdate, verbose_name="Fecha de pago")
-    tipo = models.CharField(max_length=15, choices=Tipo.choices, default=Tipo.LIQUIDACION, verbose_name="Tipo")
-    monto = models.DecimalField(
-        max_digits=12, decimal_places=2, null=True, blank=True,
-        validators=[MinValueValidator(Decimal("0.01"))], verbose_name="Cantidad ($)",
-    )
-    forma = models.CharField(max_length=15, choices=Forma.choices, default=Forma.TRANSFERENCIA, verbose_name="Forma de pago")
-    nota = models.CharField(max_length=200, blank=True, default="", validators=[texto_seguro], verbose_name="Nota")
-    registrado_por = models.CharField(max_length=150, blank=True, default="", verbose_name="Registró")
-    registrado_en = models.DateTimeField(auto_now_add=True)
-
-    class Meta:
-        ordering = ["fecha", "id"]
-        verbose_name = "Pago"
-        verbose_name_plural = "Pagos"
-
-    def __str__(self):
-        return f"{self.get_tipo_display()} · {self.pedido.numero} · {self.fecha:%d/%m/%Y}"
-    @property
-    def texto(self):
-        """Anticipo $1,500.00 · 24/11/2026 · Transferencia (ventana, bitácora y Excel)."""
-        monto = f" ${self.monto:,.2f}" if self.monto else ""
-        return f"{self.get_tipo_display()}{monto} · {self.fecha:%d/%m/%Y} · {self.get_forma_display()}"
-class AdjuntoPedido(models.Model):
-    """Notas y fotos: fotos (se comprimen) o PDF, 5 MB máximo cada uno."""
-
-    pedido = models.ForeignKey(Pedido, on_delete=models.CASCADE, related_name="adjuntos")
-    archivo = models.FileField(
-        upload_to="pedidos/adjuntos/%Y/%m/",
-        validators=[FileExtensionValidator(["jpg", "jpeg", "png", "webp", "pdf"]), max_5mb],
-        verbose_name="Archivo",
-    )
-    nombre = models.CharField(max_length=150, verbose_name="Nombre")
-    subido_por = models.CharField(max_length=150, blank=True, default="", verbose_name="Subió")
-    subido_en = models.DateTimeField(auto_now_add=True)
-
-    class Meta:
-        ordering = ["-subido_en", "-id"]
-        verbose_name = "Adjunto del pedido"
-        verbose_name_plural = "Adjuntos del pedido"
-
-    def __str__(self):
-        return f"{self.nombre} · {self.pedido.numero}"
-
-    @property
-    def es_pdf(self):
-        return self.archivo.name.lower().endswith(".pdf")

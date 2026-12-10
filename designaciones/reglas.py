@@ -2,6 +2,7 @@
 Reglas de Designación diaria (versión 2, 18-nov-2026).
 Las comparten la pantalla, la impresión, el Excel y Nuevo día para que siempre coincidan.
 """
+import hashlib
 import unicodedata
 from collections import defaultdict
 from datetime import date, timedelta
@@ -371,3 +372,29 @@ def resumen_nuevo_dia(tareas):
         "sin_avance": sin_avance,
         "con_min_real": [t for t in tareas if t.min_real],
     }
+
+
+# ---------------------------------------------------------------- firma del pizarrón (refresco cada 15 s)
+
+CAMPOS_FIRMA = (
+    "pk", "designacion_id", "pedido_id", "partida_id", "paso", "quien_id", "maquina_id", "operacion_detallada_id",
+    "detalle", "cantidad", "piezas_hechas", "piezas_base", "minutos", "min_restantes", "hecho", "para_manana",
+    "pedido__fecha_actualizacion",
+)
+
+
+def firma():
+    """
+    Huella corta de todo lo que pinta la pantalla de Designación: tareas vivas (y las de mañana), el pedido
+    de cada una, el día, el turno y las personas y máquinas activas. Si no cambió, el refresco automático
+    no vuelve a armar ni a dibujar la tabla (auditoría 10-dic, arquitectura 6; como ya lo hace Vulcanizado).
+    """
+    filas = list(tareas_activas(con_las_de_manana=True).order_by("pk").values_list(*CAMPOS_FIRMA))
+    contexto = (
+        timezone.localdate(), turno_minutos(),
+        list(Operario.objects.filter(activo=True).order_by("pk").values_list("pk", "nombre", "orden")),
+        list(Maquina.objects.filter(activa=True).order_by("pk").values_list("pk", "nombre")),
+    )
+    # Solo para saber si algo cambió (no es seguridad): SHA1 basta y es rápido
+    return hashlib.sha1(repr((filas, contexto)).encode(), usedforsecurity=False).hexdigest()[:16]
+

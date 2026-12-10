@@ -18,17 +18,26 @@ from designaciones.models import (
 from .forms import PedidoForm, PartidaFormSet
 from .models import MovimientoPedido, PartidaPedido, Pedido
 
+# Lo que Pedidos pide para capturar y para borrar o archivar (core.permisos)
+PERMISOS_PEDIDOS = ("add_pedido", "change_pedido", "delete_pedido")
+
+
+def con_permisos_de_pedidos(usuario):
+    usuario.user_permissions.add(*Permission.objects.filter(content_type__app_label="pedidos", codename__in=PERMISOS_PEDIDOS))
+    return usuario
+
+
 class PruebaConSesion(TestCase):
-    """Con login obligatorio, cada prueba entra con un usuario normal (sin permisos especiales)."""
+    """Con login obligatorio, cada prueba entra con un usuario que captura, archiva y elimina pedidos."""
 
     def setUp(self):
-        self.usuario = User.objects.create_user("prueba", password="Clave-segura-123")
+        self.usuario = con_permisos_de_pedidos(User.objects.create_user("prueba", password="Clave-segura-123"))
         self.client.force_login(self.usuario)
 
     def entrar_como(self, nombre):
         """Para la bitácora: queda registrado el usuario con sesión, no un nombre escrito."""
         usuario = User.objects.create_user(nombre.lower(), password="Clave-segura-123", first_name=nombre)
-        self.client.force_login(usuario)
+        self.client.force_login(con_permisos_de_pedidos(usuario))
 
 
 class ReglasHistoricoTests(PruebaConSesion):

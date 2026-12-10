@@ -34,14 +34,16 @@
                 </li>
                 <li><h6 class="dropdown-header">Pedidos seleccionados <i class="bi bi-check-square"></i></h6></li>
                 {% if perms.pedidos.desarchivar_pedido %}
-                <li><button type="button" class="dropdown-item" onclick="enviarSeleccion('{% url 'pedidos:desarchivar' %}')"><i class="bi bi-box-arrow-up"></i> Desarchivar (regresa a Activos)</button></li>
+                <li><button type="button" class="dropdown-item" data-llamar="enviarSeleccion" data-url="{% url 'pedidos:desarchivar' %}"><i class="bi bi-box-arrow-up"></i> Desarchivar (regresa a Activos)</button></li>
                 {% endif %}
-                <li><button type="button" class="dropdown-item" onclick="enviarSeleccion('{% url 'pedidos:imprimir_fichas' %}', true)"><i class="bi bi-printer"></i> Imprimir fichas</button></li>
+                <li><button type="button" class="dropdown-item" data-llamar="enviarSeleccion" data-url="{% url 'pedidos:imprimir_fichas' %}" data-nueva-ventana><i class="bi bi-printer"></i> Imprimir fichas</button></li>
+                {% if perms.pedidos.delete_pedido %}
                 <li>
-                    <button type="button" class="dropdown-item text-danger" onclick="enviarSeleccion('{% url 'pedidos:eliminar_seleccionados' %}')">
+                    <button type="button" class="dropdown-item text-danger" data-llamar="enviarSeleccion" data-url="{% url 'pedidos:eliminar_seleccionados' %}">
                         <i class="bi bi-trash"></i> Eliminar pedido <small class="d-block text-muted">pasa a Borrados</small>
                     </button>
                 </li>
+                {% endif %}
                 {% endif %}
             </ul>
         </div>

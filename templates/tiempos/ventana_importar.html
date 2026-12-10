@@ -21,7 +21,7 @@
     <li class="d-flex align-items-center justify-content-between gap-2 py-1 border-bottom">
         <span>{{ i.fecha|date:"d/m/y H:i" }} · {{ i.archivo }} · {{ i.cargadas }} mediciones · {{ i.usuario }}</span>
         <button type="submit" class="btn btn-link btn-sm text-danger p-0" formaction="{% url 'tiempos:deshacer_importacion' i.pk %}"
-                onclick="return confirm('¿Quitar las {{ i.cargadas }} mediciones de esta carga?');">Deshacer</button>
+                data-confirmar="¿Quitar las {{ i.cargadas }} mediciones de esta carga?">Deshacer</button>
     </li>
     {% endfor %}
 </ul>

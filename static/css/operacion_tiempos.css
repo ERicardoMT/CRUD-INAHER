@@ -1,0 +1,316 @@
+/* Por operación, Designación v2 (barra de la tabla, Pasar a mañana) y Estudio de tiempos.
+   Antes era parte de app.css (auditoría 10-dic). Los 7 archivos se cargan en base.html en este orden:
+   base → designacion → pedidos → archivo → eficiencia → operacion_tiempos → ajustes.
+   El orden importa (las reglas de abajo ganan): para mover estilos de un archivo a otro, revisa la pantalla. */
+/* ==========================================================
+   POR OPERACIÓN · LISTA DE TRABAJO
+   ========================================================== */
+
+.tabla-lista tr.lista-inicio-maquina td {
+    border-top: 2px solid var(--inaher-navy);
+    background: #F3F7FC;
+}
+
+.lista-estado {
+    display: inline-block;
+    padding: 3px 8px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.estado-hecha   { background: #F1F5F9; color: #475569; }
+.estado-proceso { background: #FEF3C7; color: #92400E; }
+.estado-espera  { background: #FFF8E6; color: #92400E; }
+.estado-lista   { background: #DCFCE7; color: #166534; }
+
+@media (max-width: 760px) {
+    .tabla-lista tr.lista-inicio-maquina {
+        border-top: 3px solid var(--inaher-navy);
+    }
+}
+
+/* ===== Designación diaria v2 ===== */
+.tabla-designacion-v2 td.celda-captura {
+    background: #F4F8FE;
+}
+
+.tabla-designacion-v2 td.celda-sola {
+    background: #F7F8FA;
+    color: var(--text-muted);
+}
+
+.tabla-designacion-v2 .form-select-sm,
+.tabla-designacion-v2 .form-control-sm {
+    min-width: 0;
+    font-size: 14px;
+}
+.tabla-designacion-v2 .js-check,
+.tabla-designacion-v2 .col-check .form-check-input,
+.tabla-designacion-v2 .item-select-check,
+.ficha-check {
+    width: 1.5rem;
+    height: 1.5rem;
+    cursor: pointer;
+}
+
+.tabla-designacion-v2 select[data-campo="quien"] { min-width: 110px; }
+.tabla-designacion-v2 select[data-campo="maquina"] { min-width: 130px; }
+.tabla-designacion-v2 input[data-campo="detalle"] { min-width: 110px; }
+.tabla-designacion-v2 .input-num { width: 64px; margin: 0 auto; text-align: center; }
+
+.tabla-designacion-v2 select.sin-asignar {
+    border-style: dashed;
+    color: var(--text-muted);
+}
+
+.tabla-designacion-v2 .fila-hecha td {
+    opacity: 0.6;
+}
+
+.tabla-designacion-v2 td.marca-naranja,
+.tabla-designacion-v2 .form-select.marca-naranja {
+    background: #FFEDD5;
+}
+
+.tabla-designacion-v2 .form-select.marca-rojo,
+.js-maquina-ruta.marca-rojo {
+    border-color: #DC2626;
+    background-color: #FEF2F2;
+    color: #B91C1C;
+}
+
+.aviso-naranja { color: #C2410C; font-weight: 600; }
+.aviso-rojo { color: #B91C1C; font-weight: 600; }
+
+/* Notas del pedido en Designación: remarcadas en amarillo para que no se pasen */
+.nota-pedido {
+    width: fit-content;
+    max-width: 100%;
+    margin-top: 3px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: #FEF08A;
+    color: #713F12;
+    font-style: italic;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.buscador-designacion { max-width: 260px; }
+
+/* Barra de la tabla (buscador · Ordenar · Ocultar palomeadas · Columnas · Carga por persona):
+   ocupa el espacio libre junto a las pestañas y el buscador se angosta antes de partir el renglón. */
+.designacion-barra {
+    flex: 1 1 auto;
+    justify-content: flex-end;
+}
+
+.designacion-barra .buscador-designacion {
+    flex: 1 1 180px;
+    width: auto;
+    min-width: 170px;
+}
+
+@media (max-width: 760px) {
+    .designacion-barra { justify-content: flex-start; }
+    .designacion-barra .buscador-designacion { flex-basis: 100%; max-width: none; }
+}
+
+.leyenda-designacion {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 16px;
+    padding: 10px 16px;
+    border-top: 1px solid var(--border);
+    color: var(--text-muted);
+    font-size: 11px;
+}
+
+.leyenda-caja {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    margin-right: 4px;
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    vertical-align: -2px;
+}
+
+.caja-captura { background: #F4F8FE; }
+.caja-sola { background: #F7F8FA; }
+.caja-naranja { background: #FFEDD5; }
+.caja-rojo { background: #FEF2F2; border-color: #DC2626; }
+
+/* Opciones › Pasar a mañana: lo que salió del día sin borrarse (A2, 09-dic) */
+.pasan-manana {
+    padding: 10px 16px;
+    border-top: 1px solid var(--border);
+    font-size: 13px;
+}
+
+.pasan-manana summary {
+    cursor: pointer;
+    color: var(--inaher-navy);
+    font-weight: 600;
+}
+
+.pasan-manana summary small { color: var(--text-muted); font-weight: 400; }
+
+.pasan-manana-lista {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+    gap: 6px 16px;
+    margin: 10px 0;
+    padding: 0;
+    list-style: none;
+}
+
+.pasan-manana-lista label {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    cursor: pointer;
+}
+
+.pasan-manana-lista .form-check-input { margin-top: 2px; flex-shrink: 0; }
+.pasan-manana-lista small { color: var(--text-muted); }
+
+.nuevo-dia-resumen .nd-fila {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr);
+    gap: 10px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+}
+
+.nuevo-dia-resumen .nd-fila > strong {
+    color: var(--inaher-navy);
+    font-size: 24px;
+    line-height: 1;
+}
+
+.nuevo-dia-resumen .nd-fila small {
+    display: block;
+    color: var(--text-muted);
+    font-size: 11px;
+}
+/* ==========================================================
+   ESTUDIO DE TIEMPOS
+   ========================================================== */
+.tabla-estudio td.celda-sola { background: #F7F8FA; }
+.tabla-estudio td.celda-nueva { background: #FEF9C3; }
+.tabla-estudio td.marca-naranja { background: #FFEDD5; }
+.tabla-estudio .fila-excluida td { opacity: 0.55; }
+.aviso-amarillo { color: #854D0E; font-weight: 600; }
+.caja-verde { background: #DCFCE7; }
+.caja-amarillo { background: #FEF9C3; }
+.status-badge.status-aprobado { background: var(--inaher-navy); color: #fff; }
+
+.estudio-parametros {
+    margin-left: auto;
+    color: var(--text-muted);
+    font-size: 12px;
+}
+
+.estudio-resultado {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: #F7F8FA;
+}
+
+.estudio-resultado small {
+    display: block;
+    color: var(--text-muted);
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+}
+
+.estudio-resultado strong {
+    color: var(--inaher-navy);
+    font-size: 18px;
+}
+
+@media (max-width: 767px) {
+    .estudio-parametros { margin-left: 0; width: 100%; }
+}
+
+.ventana > form {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    max-height: 100%;
+}
+
+.tabla-estudio td.celda-captura { background: #F4F8FE; }
+
+.estudio-subtitulo {
+    margin: 20px 16px 8px;
+    color: var(--inaher-navy);
+    font-size: 14px;
+    font-weight: 800;
+}
+
+.estudio-resumen-op {
+    margin-top: 12px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: #F7F8FA;
+    font-size: 13px;
+}
+/* ==========================================================
+   PEDIDOS · notas rápidas y adjuntos
+   ========================================================== */
+.nota-rapida textarea { min-width: 180px; font-size: 12px; resize: vertical; }
+.nota-rapida-estado { display: block; min-height: 14px; color: var(--text-muted); font-size: 10px; }
+.nota-rapida-estado.is-ok { color: var(--success-text); }
+.nota-rapida-estado.is-error { color: #B91C1C; }
+
+.pedido-adjuntos {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+    gap: 10px;
+    margin: 12px 0;
+}
+
+.pedido-adjunto {
+    position: relative;
+    margin: 0;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: #F7F8FA;
+}
+
+.pedido-adjunto > a {
+    display: flex;
+    height: 80px;
+    align-items: center;
+    justify-content: center;
+    color: #B91C1C;
+    font-size: 28px;
+}
+
+.pedido-adjunto img { width: 100%; height: 100%; object-fit: cover; }
+.pedido-adjunto figcaption { padding: 4px 6px; font-size: 10px; word-break: break-word; }
+.pedido-adjunto figcaption small { display: block; color: var(--text-muted); }
+.pedido-adjunto form { position: absolute; top: 4px; right: 4px; }
+
+.pedido-adjunto-quitar {
+    width: 22px;
+    height: 22px;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.9);
+    color: #B91C1C;
+    line-height: 1;
+}
+
+.pedido-adjuntar { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.pedido-adjuntar input { flex: 1 1 200px; min-width: 0; }

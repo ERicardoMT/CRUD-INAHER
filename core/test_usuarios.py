@@ -103,11 +103,12 @@ class UsuariosTests(TestCase):
     def test_boton_modulos_envios_y_vulcanizado(self):
         r = self.client.get(reverse("core:usuario_nuevo"))
         self.assertContains(r, "Módulos")
-        self.assertContains(r, 'data-modulo="puede_enviar"')
+        self.assertContains(r, 'data-modulo="envio_foraneo"')
+        self.assertContains(r, 'data-modulo="envio_local"')
         self.assertContains(r, 'data-modulo="vulcaniza"')
 
         # Trabajador con los dos módulos: en su celular le salen Envíos y Vulcanizado junto a su lista
-        self.alta(puede_enviar="on", vulcaniza="on")
+        self.alta(envio_foraneo="on", envio_local="on", vulcaniza="on")
         ernesto = User.objects.get(username="ernesto")
         self.assertTrue(ernesto.has_perm("envios.puede_enviar"))
         self.assertTrue(ernesto.has_perm("vulcanizado.capturar_vulcanizado"))
@@ -121,15 +122,22 @@ class UsuariosTests(TestCase):
         # Al apagarlo se le quita
         self.client.force_login(self.admin)
         self.client.post(reverse("core:usuario_editar", args=[ernesto.pk]), {
-            "username": "ernesto", "first_name": "Ernesto", "last_name": "López", "rol": TRABAJADOR, "puede_enviar": "on",
+            "username": "ernesto", "first_name": "Ernesto", "last_name": "López", "rol": TRABAJADOR, "envio_local": "on",
         })
         ernesto = User.objects.get(pk=ernesto.pk)  # sin la caché de permisos
         self.assertTrue(ernesto.has_perm("envios.puede_enviar"))
+        self.assertTrue(ernesto.has_perm("envios.enviar_local"))
+        self.assertFalse(ernesto.has_perm("envios.enviar_foraneo"))
         self.assertFalse(ernesto.has_perm("vulcanizado.capturar_vulcanizado"))
 
         # El Administrador ya tiene Envíos por su rol: no se guarda aparte
-        self.alta(username="victor", first_name="Víctor", rol=ADMINISTRADOR, puede_enviar="on")
-        self.assertFalse(User.objects.get(username="victor").user_permissions.exists())
+        self.alta(username="victor", first_name="Víctor", rol=ADMINISTRADOR, envio_foraneo="on", vulcaniza="on")
+        victor = User.objects.get(username="victor")
+        self.assertFalse(victor.user_permissions.exists())
+        # ...y en su ficha se ven todos prendidos, Vulcanizado incluido (entra por «administrar»)
+        editar = self.client.get(reverse("core:usuario_editar", args=[victor.pk])).content.decode()
+        for campo in ("envio_foraneo", "envio_local", "vulcaniza"):
+            self.assertRegex(editar, rf'name="{campo}"[^>]*checked')
 
     def test_validaciones(self):
         self.alta(username="con espacio")

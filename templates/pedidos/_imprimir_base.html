@@ -93,8 +93,8 @@
 </head>
 <body>
     <div class="barra-pantalla">
-        <a href="javascript:window.close()">Cerrar</a>
-        <button type="button" onclick="window.print()">Imprimir</button>
+        <a href="#" data-llamar="close">Cerrar</a>
+        <button type="button" data-llamar="print">Imprimir</button>
     </div>
 
     <header class="encabezado">
@@ -107,8 +107,7 @@
 
     {% block cuerpo %}{% endblock %}
 
-    <script>
-        window.addEventListener("load", function () { setTimeout(function () { window.print(); }, 300); });
-    </script>
+    <script src="{% static 'js/acciones.js' %}"></script>
+    <script src="{% static 'js/imprimir.js' %}"></script>
 </body>
 </html>

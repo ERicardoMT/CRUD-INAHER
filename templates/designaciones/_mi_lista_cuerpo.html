@@ -10,7 +10,7 @@
             {% if "envios:hoy" in pantallas_piso %}<a href="{% url 'envios:hoy' %}" class="ml-ir-a" title="Envíos" aria-label="Envíos"><i class="bi bi-truck"></i></a>{% endif %}
             {% if "vulcanizado:captura" in pantallas_piso %}<a href="{% url 'vulcanizado:captura' %}" class="ml-ir-a" title="Vulcanizado" aria-label="Vulcanizado"><i class="bi bi-fire"></i></a>{% endif %}
             <form method="post" action="{% url 'core:salir' %}" class="ml-salir"
-                  onsubmit="return confirm('¿Salir de tu lista?');">
+                  data-confirmar="¿Salir de tu lista?">
                 {% csrf_token %}
                 <button type="submit" title="Salir" aria-label="Salir">
                     <i class="bi bi-box-arrow-right"></i><span class="ml-salir-texto">Salir</span>

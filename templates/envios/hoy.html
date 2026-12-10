@@ -34,7 +34,7 @@
     </nav>
     <p class="px-ayuda">
         {% if filtro %}Solo <strong>{{ filtro.texto }}</strong> · <a href="{% url 'envios:hoy' %}">ver todos</a>
-        {% else %}Toca un cuadro de arriba para filtrar. Toca un pedido y elige si es foráneo o local.{% endif %}
+        {% else %}Toca un cuadro de arriba para filtrar. Toca un pedido y {% if tipos|length > 1 %}elige si es foráneo o local{% else %}empieza su envío {% if tipos.0 == "LOCAL" %}local{% else %}foráneo{% endif %}{% endif %}.{% endif %}
     </p>
 
     {# Separados por fecha de salida: lo de hoy y lo atrasado primero (A11, 09-dic) #}
@@ -53,7 +53,7 @@
         <div class="px-sub">{% for pa in p.partidas.all|slice:":2" %}{% if not forloop.first %} · {% endif %}{{ pa.cantidad }} · {{ pa.descripcion }}{% endfor %}{% if p.partidas.all|length > 2 %} · +{{ p.partidas.all|length|add:"-2" }}{% endif %}</div>
         <div class="px-fila" style="margin-top:8px">
             {% if e %}<span class="px-badge {% if e.tipo == 'LOCAL' %}es-naranja{% else %}es-teal{% endif %}">{{ e.get_tipo_display }}</span>
-            {% else %}<span class="px-chip-elegir">Elegir foráneo o local</span>{% endif %}
+            {% else %}<span class="px-chip-elegir">{% if tipos|length > 1 %}Elegir foráneo o local{% else %}Empezar envío{% endif %}</span>{% endif %}
             {% if f.fotos_faltan %}<span class="px-mini px-rojo fw-bold"><i class="bi bi-camera"></i> {% if e and e.fotos.all %}Faltan {{ f.fotos_faltan }}{% else %}Sin foto{% endif %}</span>
             {% else %}<span class="px-mini px-verde fw-bold"><i class="bi bi-camera"></i> {{ e.fotos.all|length }} fotos</span>{% endif %}
         </div>
@@ -92,17 +92,8 @@
 <div class="px-velo" id="hojaTipo" hidden>
     <div class="px-hoja" role="dialog" aria-modal="true" aria-labelledby="hojaTitulo">
         <div class="px-mini" data-hoja-pedido></div>
-        <h2 id="hojaTitulo">¿Foráneo o local?</h2>
-        <form method="post">{% csrf_token %}
-            <button type="submit" name="tipo" value="FORANEO" class="px-elegir es-foraneo">
-                <i class="bi bi-truck"></i><span><strong>Foráneo</strong><small>Se va por paquetería, con guía</small></span>
-            </button>
-        </form>
-        <form method="post">{% csrf_token %}
-            <button type="submit" name="tipo" value="LOCAL" class="px-elegir es-local">
-                <i class="bi bi-person"></i><span><strong>Local</strong><small>Lo recogen aquí</small></span>
-            </button>
-        </form>
+        <h2 id="hojaTitulo">{% include "envios/_pregunta_tipo.html" %}</h2>
+        {% include "envios/_botones_tipo.html" %}
         <button type="button" class="px-btn es-borde" data-cerrar-hoja style="margin-top:10px">Cancelar</button>
     </div>
 </div>

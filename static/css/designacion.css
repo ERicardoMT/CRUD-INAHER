@@ -1,0 +1,160 @@
+/* Designación diaria: tabla y paneles de carga por persona.
+   Antes era parte de app.css (auditoría 10-dic). Los 7 archivos se cargan en base.html en este orden:
+   base → designacion → pedidos → archivo → eficiencia → operacion_tiempos → ajustes.
+   El orden importa (las reglas de abajo ganan): para mover estilos de un archivo a otro, revisa la pantalla. */
+/* =========================================
+   MÓDULO DE DESIGNACIÓN DIARIA (HOY)
+========================================= */
+
+.vulcanizado-banner {
+    background: #FFF8F0;
+    border: 1px solid #FFE3C2;
+    border-radius: var(--card-radius);
+    padding: 16px 20px;
+}
+
+.vulcanizado-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+}
+
+.designacion-grid {
+    display: flex;
+    gap: 20px;
+    align-items: flex-start;
+}
+
+.designacion-main-col {
+    flex: 1;
+    min-width: 0;
+}
+
+.designacion-side-col {
+    width: 320px;
+    flex: 0 0 320px;
+    align-self: stretch;
+}
+
+.sticky-top-card {
+    position: sticky;
+    top: 20px;
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100vh - 40px);
+}
+
+.sticky-top-card > .p-3 {
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.designacion-grid.carga-oculta .designacion-side-col {
+    display: none;
+}
+
+/* Carga por persona en dos paneles (Asignada y Avance, A6 y B4 09-dic): flotan juntos a la derecha
+   y crecen hasta enseñar a todas las personas, sin barra interna (N3, 09-dic). Si no caben en la
+   pantalla, bajan con la página hasta enseñar su final y ahí se quedan (el «top» lo pone el script). */
+.carga-paneles {
+    position: sticky;
+    top: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.carga-panel[hidden] { display: none; }
+
+/* La ✓ siempre a la vista (B4): si la tabla no cabe, la columna se queda pegada a la orilla derecha */
+@media (min-width: 761px) {
+    .tabla-designacion-v2 .col-palomita {
+        position: sticky;
+        right: 0;
+        z-index: 2;
+        box-shadow: inset 1px 0 0 var(--border), -6px 0 8px -6px rgba(15, 30, 55, 0.25);
+    }
+
+    .tabla-designacion-v2 thead .col-palomita { z-index: 4; }
+    .tabla-designacion-v2 .fila-hecha td.col-palomita { opacity: 1; background: #F6FBF7; }
+}
+[data-alternar-carga]:not(.btn-close)[aria-expanded="true"] {
+    background-color: #F2F7FC;
+}
+
+.table-designacion th {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    background: #F8FAFD;
+    padding: 10px 12px;
+}
+
+.table-designacion td {
+    padding: 10px 12px;
+    font-size: 13px;
+}
+
+.cell-producto {
+    max-width: 180px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 12px;
+}
+
+.badge-operario {
+    display: inline-block;
+    padding: 3px 8px;
+    background: #EEF4FB;
+    color: var(--inaher-navy);
+    border-radius: 6px;
+    font-weight: 600;
+    font-size: 12px;
+}
+
+.badge-paso {
+    display: inline-grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    background: #EBF7F7;
+    color: var(--inaher-teal-dark);
+    font-weight: 700;
+    font-size: 11px;
+    border-radius: 50%;
+}
+
+.btn-check-toggle {
+    background: none;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    transition: transform 0.15s ease;
+}
+
+.btn-check-toggle:hover {
+    transform: scale(1.15);
+}
+
+.fila-hecha {
+    background-color: #F6FBF7 !important;
+}
+
+.fila-hecha td {
+    color: #6C7A89;
+}
+
+.btn-action-icon {
+    display: inline-grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    transition: background 0.15s ease;
+}
+
+.btn-action-icon:hover {
+    background: rgba(0, 0, 0, 0.05);
+}

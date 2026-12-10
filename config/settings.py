@@ -13,15 +13,40 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 import os
 from pathlib import Path
 
+from django.core.exceptions import ImproperlyConfigured
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
-# Quick-start development settings - unsuitable for production
-# See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
-# Secretos y modo por variables de entorno: en el servidor nunca van escritos en el código.
-SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "django-insecure-solo-desarrollo-cambiar-en-servidor")
-DEBUG = os.environ.get("DJANGO_DEBUG", "1") == "1"
+def _cargar_env(ruta):
+    """
+    Lee .env (CLAVE=valor por renglón; # para comentarios). No se sube a git: cada quien tiene el suyo
+    con su contraseña de MySQL (ver .env.example). Las variables que ya trae el sistema mandan.
+    """
+    if not ruta.exists():
+        return
+    for linea in ruta.read_text(encoding="utf-8").splitlines():
+        linea = linea.strip()
+        if linea and not linea.startswith("#") and "=" in linea:
+            clave, valor = linea.split("=", 1)
+            os.environ.setdefault(clave.strip(), valor.strip().strip('"').strip("'"))
+
+
+_cargar_env(BASE_DIR / ".env")
+
+
+# Secretos y modo por variables de entorno (.env): en el servidor nunca van escritos en el código.
+# DEBUG va apagado si no se dice otra cosa; en las máquinas de desarrollo el .env trae DJANGO_DEBUG=1.
+DEBUG = os.environ.get("DJANGO_DEBUG", "0") == "1"
+SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "")
+if not SECRET_KEY:
+    if not DEBUG:
+        raise ImproperlyConfigured(
+            "Falta DJANGO_SECRET_KEY en .env. Genera una con: "
+            'python -c "from django.core.management.utils import get_random_secret_key as k; print(k())"'
+        )
+    SECRET_KEY = "django-insecure-solo-desarrollo"
 ALLOWED_HOSTS = [h for h in os.environ.get("DJANGO_ALLOWED_HOSTS", "").split(",") if h]
 CSRF_TRUSTED_ORIGINS = [o for o in os.environ.get("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",") if o]
 CSRF_FAILURE_VIEW = "core.views.csrf_vencido"
@@ -66,6 +91,8 @@ MIDDLEWARE = [
     # Cabeceras extra de seguridad (CSP y Permissions-Policy)
     'core.seguridad.CabecerasSeguridad',
 ]
+if not DEBUG:  # sin DEBUG runserver ya no sirve los estáticos: los sirve WhiteNoise (en cPanel, con Passenger)
+    MIDDLEWARE.insert(1, "whitenoise.middleware.WhiteNoiseMiddleware")
 
 ROOT_URLCONF = 'config.urls'
 
@@ -91,12 +118,39 @@ WSGI_APPLICATION = 'config.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
 
+# MySQL 8 (10-dic-2026). Los datos de acceso van en .env (DB_NAME, DB_USER, DB_PASSWORD, DB_HOST, DB_PORT).
+# - utf8mb4 + utf8mb4_0900_ai_ci: acentos y emojis; buscar «angel» encuentra «Ángel».
+# - TIME_ZONE igual a la del sistema: las fechas se guardan en hora de México y los filtros por día
+#   no necesitan las tablas de zonas horarias de MySQL (en Windows vienen vacías y darían NULL).
+#   Si el servidor es MariaDB (muchos cPanel), no conoce esa: en su .env va DB_COLLATION=utf8mb4_unicode_ci,
+#   que también ignora acentos.
+ZONA_HORARIA = "America/Mexico_City"
+COTEJAMIENTO = os.environ.get("DB_COLLATION", "utf8mb4_0900_ai_ci")
 DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+    "default": {
+        "ENGINE": "django.db.backends.mysql",
+        "NAME": os.environ.get("DB_NAME", "inaher"),
+        "USER": os.environ.get("DB_USER", "root"),
+        "PASSWORD": os.environ.get("DB_PASSWORD", ""),
+        "HOST": os.environ.get("DB_HOST", "127.0.0.1"),
+        "PORT": os.environ.get("DB_PORT", "3306"),
+        "TIME_ZONE": ZONA_HORARIA,
+        "CONN_MAX_AGE": 60,
+        "CONN_HEALTH_CHECKS": True,
+        "OPTIONS": {
+            "charset": "utf8mb4",
+            "collation": COTEJAMIENTO,
+            # El modo estricto de MySQL 8, igual en las máquinas de todos (rechaza datos que no caben)
+            "init_command": "SET sql_mode='ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,"
+                            "NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION'",
+        },
+        "TEST": {"CHARSET": "utf8mb4", "COLLATION": COTEJAMIENTO},
     }
 }
+
+# MySQL no aplica restricciones únicas con condición (un envío abierto por pedido):
+# esa regla la cuida envios.views.tipo con un candado sobre el pedido.
+SILENCED_SYSTEM_CHECKS = ["models.W036"]
 
 
 # Password validation
@@ -122,7 +176,7 @@ AUTH_PASSWORD_VALIDATORS = [
 
 LANGUAGE_CODE = "es-mx"
 
-TIME_ZONE = "America/Mexico_City"
+TIME_ZONE = ZONA_HORARIA
 
 USE_I18N = True
 
@@ -133,6 +187,16 @@ STATIC_URL = "static/"
 STATICFILES_DIRS = [
     BASE_DIR / "static",
 ]
+STATIC_ROOT = BASE_DIR / "staticfiles"     # python manage.py collectstatic (servidor real)
+WHITENOISE_USE_FINDERS = True              # sin collectstatic también los encuentra (pruebas y túnel)
+if not DEBUG:
+    # Servidor (cPanel): CSS/JS con huella en el nombre (app.3f2a1c.css), comprimidos y con caché de un año
+    # en el navegador. Cuando cambian, cambia el nombre: nadie se queda con la versión vieja.
+    # Pide «python manage.py collectstatic» después de cada actualización.
+    STORAGES = {
+        "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+        "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},
+    }
 
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
@@ -158,9 +222,14 @@ SECURE_CONTENT_TYPE_NOSNIFF = True
 SECURE_REFERRER_POLICY = "same-origin"
 
 # Bloqueo por intentos fallidos
-LOGIN_INTENTOS_POR_USUARIO = 5
-LOGIN_INTENTOS_POR_IP = 20
+LOGIN_INTENTOS_POR_USUARIO = 5     # misma cuenta desde el mismo equipo
+LOGIN_INTENTOS_POR_IP = 20         # cualquier cuenta desde el mismo equipo
+LOGIN_INTENTOS_POR_CUENTA = 50     # misma cuenta desde cualquier equipo
 LOGIN_BLOQUEO_MINUTOS = 15
+# Cuántos proxies hay delante (devtunnel = 1): así el bloqueo usa la IP real y no la del proxy
+PROXIES_CONFIABLES = int(os.environ.get("DJANGO_PROXIES", "0") or 0)
+if os.environ.get("DJANGO_DETRAS_DE_HTTPS") == "1":  # el proxy recibe HTTPS y pasa HTTP a Django
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 # Sin DEBUG los errores ya no salen en pantalla: quedan en la consola y en errores.log
 LOGGING = {
@@ -176,6 +245,17 @@ LOGGING = {
     },
     "loggers": {"django.request": {"handlers": ["consola", "archivo"], "level": "ERROR", "propagate": False}},
 }
+
+# Caché compartida por todos los procesos del servidor (cPanel/Passenger abre varios): así el bloqueo
+# por intentos fallidos cuenta igual en todos. En desarrollo basta la de memoria.
+if not DEBUG:
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.filebased.FileBasedCache",
+            "LOCATION": BASE_DIR / ".cache",
+            "OPTIONS": {"MAX_ENTRIES": 5000},
+        }
+    }
 
 if not DEBUG:  # en el servidor, con HTTPS
     SESSION_COOKIE_SECURE = True

@@ -26,8 +26,10 @@ def foto(nombre="foto.png"):
     return SimpleUploadedFile(nombre, salida.getvalue(), content_type="image/png")
 
 
-def dar_enviar(user):
-    user.user_permissions.add(Permission.objects.get(codename="puede_enviar"))
+def dar_enviar(user, *tipos):
+    """«Puede enviar» con sus tipos de envío (los dos si no se dicen)."""
+    codenames = ["puede_enviar"] + [f"enviar_{t.lower()}" for t in (tipos or Envio.Tipo.values)]
+    user.user_permissions.add(*Permission.objects.filter(content_type__app_label="envios", codename__in=codenames))
 
 
 @override_settings(MEDIA_ROOT=MEDIA)
@@ -187,7 +189,11 @@ class EnviosTests(TestCase):
         self.client.force_login(admin)
         denisse = User.objects.create_user("denisse", password=CLAVE)
         self.assertContains(self.client.get(reverse("core:permisos_piso")), "¿Quién puede enviar?")
-        self.client.post(reverse("core:permiso_piso_cambiar", args=[denisse.pk, "enviar"]))
-        self.assertTrue(User.objects.get(pk=denisse.pk).has_perm("envios.puede_enviar"))
-        self.client.post(reverse("core:permiso_piso_cambiar", args=[denisse.pk, "enviar"]))
+        cambiar = reverse("core:permiso_piso_cambiar", args=[denisse.pk, "local"])
+        self.client.post(cambiar)
+        denisse = User.objects.get(pk=denisse.pk)
+        self.assertTrue(denisse.has_perm("envios.puede_enviar"))  # con un tipo ya entra a Envíos
+        self.assertTrue(denisse.has_perm("envios.enviar_local"))
+        self.assertFalse(denisse.has_perm("envios.enviar_foraneo"))
+        self.client.post(cambiar)
         self.assertFalse(User.objects.get(pk=denisse.pk).has_perm("envios.puede_enviar"))

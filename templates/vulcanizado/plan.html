@@ -36,7 +36,7 @@
         <span class="d-flex flex-wrap align-items-center gap-2" style="margin-top:6px">
             <a href="{% url 'vulcanizado:reporte' p.fecha|date:'Y-m-d' %}" class="fw-bold">{{ p.fecha|date:"D j M"|lower }}</a>
             <form method="post" action="{% url 'vulcanizado:cancelar_dia' p.fecha|date:'Y-m-d' %}"
-                  onsubmit="return confirm('¿Cancelar el {{ p.fecha|date:"j/m" }}? Ya no se le pedirá ese reporte y podrá capturar hoy.');">
+                  data-confirmar="¿Cancelar el {{ p.fecha|date:"j/m" }}? Ya no se le pedirá ese reporte y podrá capturar hoy.">
                 {% csrf_token %}
                 <button type="submit" class="px-btn es-borde es-chico">No se vulcanizó: cancelar ese día</button>
             </form>

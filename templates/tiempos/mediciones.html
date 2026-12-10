@@ -7,7 +7,7 @@
         <input type="search" name="q" value="{{ q }}" maxlength="80" class="form-control"
                placeholder="Buscar operación, modelo, operador…" aria-label="Buscar mediciones">
     </div>
-    <select name="ver" class="form-select form-select-sm" aria-label="Ver" onchange="this.form.submit()">
+    <select name="ver" class="form-select form-select-sm" aria-label="Ver" data-auto-enviar>
         {% for clave, nombre in opciones_ver.items %}<option value="{{ clave }}"{% if clave == ver %} selected{% endif %}>Ver: {{ nombre }}</option>{% endfor %}
     </select>
     {% include "archivo/_rango.html" with etiqueta="Periodo:" %}

@@ -1,4 +1,4 @@
-from datetime import date, timedelta
+from datetime import timedelta
 
 from django.db import transaction
 from django.db.models import Count, DateField, F, Q, Sum
@@ -6,7 +6,6 @@ from django.db.models.functions import Coalesce, TruncDate
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, render
 from django.utils import timezone
-from django.utils.dateparse import parse_date
 from django.views.decorators.http import require_http_methods, require_POST
 
 from designaciones.models import DesignacionDia, ItemDesignacion, Maquina, OperacionMadre, Operario
@@ -14,13 +13,14 @@ from designaciones.reglas import jornada_abierta
 from eficiencia.calculos import COLUMNAS_COSTO, VER_COSTOS, costos_de, poner_costos
 from pedidos.catalogo import modelos_catalogo
 from pedidos.models import Cliente, MovimientoPedido, Pago, PartidaPedido, Pedido, normalizar
-from pedidos.views import quien_hace
+from core.roles import quien_hace
 
 from .excel import respuesta_excel
 from .forms import FacturaForm, PagoForm
 from django.contrib.auth.decorators import permission_required
 
-from core.paginas import con_parametros, paginar as _pagina
+from core.paginas import con_parametros, paginar
+from core.rangos import botones_rango, fecha_de, leer_rango, rangos_archivo, texto_rango
 
 SEGUIMIENTO = {
     "sin_facturar": "Sin facturar",
@@ -42,51 +42,6 @@ AGRUPAR = {
     "dia": ("fecha_cierre", "Día"),
 }
 
-
-# ---------------------------------------------------------------- utilidades
-
-def _fecha(texto):
-    try:
-        return parse_date(texto or "")
-    except ValueError:
-        return None
-
-
-def _texto_rango(desde, hasta):
-    if not (desde or hasta):
-        return "todas las fechas"
-    inicio = f"{desde:%d/%m/%Y}" if desde else "…"
-    fin = f"{hasta:%d/%m/%Y}" if hasta else "…"
-    return f"{inicio} – {fin}"
-
-def rangos_archivo(hoy):
-    """Botones del Archivo: clave → (nombre, desde, hasta)."""
-    return {
-        "90": ("90 días", hoy - timedelta(days=90), hoy),
-        "mes": ("Este mes", hoy.replace(day=1), hoy),
-        "anio": ("Este año", hoy.replace(month=1, day=1), hoy),
-        "anterior": (str(hoy.year - 1), date(hoy.year - 1, 1, 1), date(hoy.year - 1, 12, 31)),
-        "todo": ("Todo", None, None),
-    }
-
-def leer_rango(request, hoy, rangos=rangos_archivo, defecto="90"):
-    """Botón de rango o Desde/Hasta a mano (escribir una fecha pasa a "fechas a mano")."""
-    opciones = rangos(hoy)
-    clave = request.GET.get("rango")
-    if clave is None and not (request.GET.get("desde") or request.GET.get("hasta")):
-        clave = defecto
-    if clave in opciones:
-        _, desde, hasta = opciones[clave]
-        return clave, desde, hasta
-    return "", _fecha(request.GET.get("desde")), _fecha(request.GET.get("hasta"))
-
-
-def botones_rango(request, hoy, activo, rangos=rangos_archivo):
-    return [
-        {"nombre": nombre, "activo": clave == activo,
-         "url": con_parametros(request, quitar=("desde", "hasta", "tarjeta", "q"), rango=clave)}
-        for clave, (nombre, _, _) in rangos(hoy).items()
-    ]
 
 # ---------------------------------------------------------------- pedidos archivados
 
@@ -184,7 +139,7 @@ def describir_filtros(f):
     elif f["tarjeta"]:
         partes = [TARJETAS_NOMBRE[f["tarjeta"]]]
     else:
-        partes = [f"archivados · {_texto_rango(f['desde'], f['hasta'])}"]
+        partes = [f"archivados · {texto_rango(f['desde'], f['hasta'])}"]
     if f["cliente"]:
         partes.append(f"cliente: {f['cliente']}")
     if f["modelo"]:
@@ -197,7 +152,7 @@ def describir_filtros(f):
 def pedidos_archivados(request):
     hoy = timezone.localdate()
     pedidos, f = filtrar_pedidos(request, hoy)
-    pagina, paginas = _pagina(request, pedidos)
+    pagina, paginas = paginar(request, pedidos)
     if request.user.has_perm(VER_COSTOS):
         pagina.object_list = list(pagina.object_list)
         poner_costos(pagina.object_list)
@@ -397,7 +352,7 @@ def tareas_cerradas(request):
             .annotate(n=Count("pk"), cantidad=Sum("cantidad"), minutos=Sum("minutos"))
             .order_by("-grupo" if f["agrupar"] == "dia" else "grupo")
         )
-    pagina, paginas = _pagina(request, filas)
+    pagina, paginas = paginar(request, filas)
 
     opciones_agrupar = [("", "ninguno"), ("persona", "persona"), ("operacion", "operación"),
                         ("pedido", "pedido"), ("dia", "día")]
@@ -413,7 +368,7 @@ def tareas_cerradas(request):
         ],
         "tarjetas": [
             {"titulo": "Tareas cerradas", "valor": totales["tareas"], "tono": "blue", "icono": "bi-check2-square",
-             "texto": _texto_rango(f["desde"], f["hasta"]), "activo": True},
+             "texto": texto_rango(f["desde"], f["hasta"]), "activo": True},
             {"titulo": "Min estándar", "valor": totales["minutos"], "tono": "blue", "icono": "bi-stopwatch",
              "texto": f"{totales['horas']} h"},
             {"titulo": "Pedidos", "valor": totales["pedidos"], "tono": "gray", "icono": "bi-box-seam",
@@ -443,7 +398,7 @@ def exportar_tareas(request):
     return respuesta_excel(
         nombre="archivo_tareas",
         titulo="Tareas cerradas",
-        subtitulo=f"cerradas: {_texto_rango(f['desde'], f['hasta'])} · {len(filas)} tarea(s)",
+        subtitulo=f"cerradas: {texto_rango(f['desde'], f['hasta'])} · {len(filas)} tarea(s)",
         encabezados=["Fecha", "Quién", "# P", "Paso", "Producto", "Operación madre", "Operación detallada",
                      "Máquina", "Cant", "Min est", "Cerrada"],
         filas=filas,
@@ -482,7 +437,7 @@ def designacion_diaria(request):
     Sin fecha: la lista de días. Con ?fecha=: las tareas de ese día como quedaron. Solo consulta.
     """
     hoy = timezone.localdate()
-    fecha = _fecha(request.GET.get("fecha"))
+    fecha = fecha_de(request.GET.get("fecha"))
     q = request.GET.get("q", "").strip()[:60]
     abierta = jornada_abierta()
     contexto = {"q": q, "fecha": fecha, "abierta": abierta, "hoy": hoy, "consulta": con_parametros(request)}
@@ -497,7 +452,7 @@ def designacion_diaria(request):
                 jornadas = jornadas.filter(fecha__gte=desde)
             if hasta:
                 jornadas = jornadas.filter(fecha__lte=hasta)
-        pagina, paginas = _pagina(request, jornadas.annotate(**_conteos("items__")).order_by("-fecha"))
+        pagina, paginas = paginar(request, jornadas.annotate(**_conteos("items__")).order_by("-fecha"))
         return render(request, "archivo/designacion.html", {
             **contexto, "pagina": pagina, "paginas": paginas, "rango": "" if q else rango, "desde": desde, "hasta": hasta,
             "rangos": botones_rango(request, hoy, "" if q else rango, rangos_designacion),

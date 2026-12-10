@@ -3,7 +3,7 @@ Configuración › Usuarios: alta, edición, contraseña, baja y reactivación.
 
 Tres roles (grupos de Django con los permisos que ya usa cada pantalla):
 - Administrador: todo el sistema, incluido administrar usuarios.
-- Captura: ve todo, imprime y exporta (Denisse).
+- Captura: ve todo, imprime y exporta, y captura pedidos sin poder borrarlos (Denisse).
 - Trabajador: solo «Mi lista de hoy» en su celular; va ligado a su persona de Catálogos.
 
 Dar de baja = desactivar la cuenta (no se borra): así se conserva quién hizo cada cosa
@@ -21,7 +21,7 @@ from django.views.decorators.http import require_POST
 
 from designaciones.models import Operario
 
-from .acceso import ENVIAR, VULCANIZAR
+from .acceso import ENVIAR, ENVIAR_TIPO, VULCANIZAR
 
 User = get_user_model()
 GESTIONAR = "auth.change_user"
@@ -34,7 +34,7 @@ ROLES = {
 }
 DESCRIPCION_ROL = {
     ADMINISTRADOR: "Todo el sistema: Pedidos, Designación (rutas, ✓, Nuevo día), Catálogos, Eficiencia, Archivo, Borrados, Vulcanizado y usuarios.",
-    CAPTURA: "Ve todo el sistema e imprime y exporta. No cambia datos de Designación.",
+    CAPTURA: "Ve todo el sistema, imprime y exporta, y captura pedidos (registrar, editar, estatus, entregas, notas y adjuntos). No elimina ni archiva pedidos, ni cambia Designación, Catálogos o Configuración.",
     TRABAJADOR: "Solo «Mi lista de hoy» en su celular: palomea sus tareas y anota piezas.",
 }
 
@@ -51,12 +51,16 @@ PERMISOS_ROL = {
         "tiempos.administrar_estudio",
         "vulcanizado.administrar_vulcanizado",
         "auth.add_user", "auth.change_user", "auth.view_user",
-        "envios.puede_enviar",
+        "envios.puede_enviar", "envios.enviar_foraneo", "envios.enviar_local",
         "borrados.administrar_borrados",
+        # core.permisos (auditoría 10-dic)
+        "pedidos.add_pedido", "pedidos.change_pedido", "pedidos.delete_pedido",
+        "designaciones.change_operaciondetallada", "core.change_configuracion",
     ],
     CAPTURA: [
         "designaciones.imprimir_designacion",
         "pedidos.exportar_tareas",
+        "pedidos.add_pedido", "pedidos.change_pedido",
     ],
     TRABAJADOR: [],
 }
@@ -65,7 +69,10 @@ NOMBRE_GRUPO = {ADMINISTRADOR: "Administrador", CAPTURA: "Captura", TRABAJADOR: 
 # Botón «Módulos»: se dan aparte del rol. Al trabajador le salen en su celular junto a «Mi lista de hoy».
 # campo del formulario: (permiso, nombre, ícono, lo que permite)
 MODULOS = {
-    "puede_enviar": (ENVIAR, "Envíos", "bi-truck", "Registra envíos, fotos, guías y firmas."),
+    "envio_foraneo": (ENVIAR_TIPO["FORANEO"], "Envíos foráneos", "bi-truck",
+                      "Por paquetería: guía, fotos de producto y caja."),
+    "envio_local": (ENVIAR_TIPO["LOCAL"], "Envíos locales", "bi-person",
+                    "Lo recogen aquí: quién recoge y su comprobante."),
     "vulcaniza": (VULCANIZAR, "Vulcanizado", "bi-fire", "Captura el reporte del día: tandadas, buenas, merma y fotos."),
 }
 
@@ -81,6 +88,23 @@ def poner_permiso(user, completo, si):
     permiso = permiso_de(completo)
     if permiso:
         (user.user_permissions.add if si else user.user_permissions.remove)(permiso)
+
+
+FALTA_MIGRAR = "Faltan permisos en la base de datos: corre «python manage.py migrate» y vuelve a intentarlo."
+
+
+def faltan_permisos(*completos):
+    """Los que todavía no existen en la base (p. ej. una migración sin correr)."""
+    return [completo for completo in completos if permiso_de(completo) is None]
+
+
+def sincronizar_envios(user):
+    """«Puede enviar» (la entrada a Envíos) va prendido si tiene foráneo o local propios."""
+    if faltan_permisos(*ENVIAR_TIPO.values()):  # sin migrar: no se le quita lo que ya tenía
+        return
+    tipos = [completo.split(".")[1] for completo in ENVIAR_TIPO.values()]
+    tiene = user.user_permissions.filter(content_type__app_label="envios", codename__in=tipos).exists()
+    poner_permiso(user, ENVIAR, tiene)
 
 
 def asegurar_grupos():
@@ -194,11 +218,19 @@ class UsuarioForm(forms.Form):
         if usuario:
             del self.fields["password1"]
             del self.fields["password2"]
+        # El Administrador ya tiene todos los módulos por su rol: se ven prendidos (y fijos, en el JS).
+        # data-propio: si lo tiene aparte del rol, para regresarlo si se le cambia el rol en la pantalla.
+        admin = bool(usuario) and rol_de(usuario) == ADMINISTRADOR
+        propios = set()
+        if usuario:
+            propios = {f"{app}.{codename}" for app, codename in
+                       usuario.user_permissions.values_list("content_type__app_label", "codename")}
         for campo, (permiso, nombre, _, texto) in MODULOS.items():
             self.fields[campo] = forms.BooleanField(
                 required=False, label=nombre, help_text=texto,
-                initial=bool(usuario) and usuario.has_perm(permiso),
-                widget=forms.CheckboxInput(attrs={"class": "form-check-input", "role": "switch", "data-modulo": campo}),
+                initial=admin or (bool(usuario) and usuario.has_perm(permiso)),
+                widget=forms.CheckboxInput(attrs={"class": "form-check-input", "role": "switch", "data-modulo": campo,
+                                                  "data-propio": "1" if permiso in propios else ""}),
             )
         _clases(self)
         self.fields["rol"].widget.attrs.pop("class", None)
@@ -222,6 +254,8 @@ class UsuarioForm(forms.Form):
 
     def clean(self):
         datos = super().clean()
+        if faltan_permisos(*(permiso for permiso, *_ in MODULOS.values())):
+            raise ValidationError(FALTA_MIGRAR)
         # Trabajador sin persona elegida: se crea sola con su nombre, salvo que ese nombre ya sea de otro usuario
         if datos.get("rol") == TRABAJADOR and not datos.get("persona") and datos.get("first_name"):
             nombre = nombre_persona(datos, self.usuario)
@@ -254,10 +288,12 @@ class UsuarioForm(forms.Form):
             user.set_password(datos["password1"])
         user.save()
         asignar_rol(user, datos["rol"])
-        # Módulos aparte del rol: solo se guarda lo que el rol no da ya
+        # Módulos aparte del rol: solo se guarda lo que el rol no da ya (el Administrador los tiene todos)
         del_rol = PERMISOS_ROL[datos["rol"]]
+        aparte = datos["rol"] != ADMINISTRADOR
         for campo, (permiso, *_) in MODULOS.items():
-            poner_permiso(user, permiso, datos.get(campo) and permiso not in del_rol)
+            poner_permiso(user, permiso, aparte and datos.get(campo) and permiso not in del_rol)
+        sincronizar_envios(user)
 
         # Persona de Catálogos: el trabajador siempre tiene una (se crea sola si no se eligió)
         persona = datos.get("persona")

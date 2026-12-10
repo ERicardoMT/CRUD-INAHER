@@ -69,7 +69,7 @@
                                 <button type="submit" class="btn-outline-inaher btn-sm">{% if p.activo %}<i class="bi bi-pause-circle"></i> Desactivar{% else %}<i class="bi bi-play-circle"></i> Activar{% endif %}</button>
                             </form>
                             <form method="post" action="{% url 'core:ruta_paso_quitar' p.pk %}" class="m-0"
-                                  onsubmit="return confirm('¿Borrar el paso {{ p.orden }}? Si solo quieres que el motor no lo use, mejor desactívalo.');">
+                                  data-confirmar="¿Borrar el paso {{ p.orden }}? Si solo quieres que el motor no lo use, mejor desactívalo.">
                                 {% csrf_token %}
                                 <button type="submit" class="btn-outline-danger-custom btn-sm" title="Borrar paso"><i class="bi bi-trash"></i></button>
                             </form>
